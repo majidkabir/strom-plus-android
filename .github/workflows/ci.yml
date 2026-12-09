@@ -27,7 +27,7 @@ jobs:
           cache-dependency-path: tesla/go.mod
       - name: Tesla library from cache
         id: tesla
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: app/libs/stromtesla.aar
           key: stromtesla-${{ hashFiles('tesla/*.go', 'tesla/go.mod') }}
@@ -35,7 +35,7 @@ jobs:
         if: steps.tesla.outputs.cache-hit != 'true'
         run: |
           export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
-          tesla/build-android.sh 2>&1 | tail -20
+          tesla/build-android.sh > tesla.log 2>&1 || { tail -c 3000 tesla.log | tr '\n' '|' | sed 's/^/::error::/'; echo; exit 1; }
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.9.3
