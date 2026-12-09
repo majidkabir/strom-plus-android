@@ -65,6 +65,7 @@ jobs:
           sha=${GITHUB_SHA::7}
           mkdir /tmp/shots && cp $dir/*.png /tmp/shots/
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git reset -q --hard && git clean -qfdx
           git fetch origin screenshots && git checkout screenshots || git checkout --orphan screenshots
           git rm -rq --cached . 2>/dev/null || true; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp /tmp/shots/*.png . && echo "$sha" > COMMIT
