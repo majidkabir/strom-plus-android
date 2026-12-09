@@ -58,7 +58,7 @@ bg = f'''<?xml version="1.0" encoding="utf-8"?>
 </vector>
 '''
 # Themed (monochrome) icon: the ring and bolt in one colour.
-mono_paths = [p.replace(re.search(r'strokeColor="(#\w+)"', p).group(0), 'android:strokeColor="#FFFFFFFF"') for p in paths]
+mono_paths = [re.sub(r'strokeColor="#\w+"', 'strokeColor="#FFFFFFFF"', p) for p in paths]
 mono = f'''<?xml version="1.0" encoding="utf-8"?>
 <!-- Written by tools/icon.py: themed icon (Android 13+). -->
 <vector {A}

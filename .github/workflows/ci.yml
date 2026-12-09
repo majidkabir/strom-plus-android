@@ -36,7 +36,7 @@ jobs:
           # Annotations are the only way to read results from the session; keep them few and to the point.
           for f in core.log build.log shots.log; do
             [ -f $f ] || continue
-            { grep -E '^e: ' $f | head -25; awk '/What went wrong/{p=1;n=0} p&&n<30{print;n++}' $f | grep -vE '^\s*$|^\* Try|gradle/actions' ; } | head -60 | cut -c1-300 | paste -sd'\n' | split -l 6 --filter='echo "::error::'"$f"': $(paste -sd"|" -)"' -
+            { grep -E '^e: ' $f | head -25; awk '/What went wrong/{p=1;n=0} p&&n<30{print;n++}' $f | grep -vE '^\s*$|^\* Try|gradle/actions|^\s+at |Run with|help.gradle|Exception is:' ; } | head -60 | cut -c1-300 | paste -sd'\n' | split -l 6 --filter='echo "::error::'"$f"': $(paste -sd"|" -)"' -
           done
           for x in app/build/test-results/*/*.xml core/build/test-results/test/*.xml; do
             [ -f "$x" ] || continue
