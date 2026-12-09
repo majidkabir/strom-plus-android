@@ -90,8 +90,10 @@ class SmartHomeLiveTest {
         val now = Instant.now()
         // Radius (DK2) and Energinet's tariffs and the electricity duty, as Eloverblik would give them.
         val tariffs = datahub("5790000705689", listOf("DT_C_01")) + datahub("5790000432752", listOf("40000", "41000", "EA-001"))
+        report("Radius + Energinet tariffs: ${tariffs.size} (${tariffs.joinToString { it.name.take(20) }})")
         assertTrue("tariffs found", tariffs.size >= 4)
         val setup = PriceSetup(area = PriceArea.DK2, supplierOrePerKWh = 4.95, tariffs = tariffs)
+        delay(65_000)
         val spot = EnergiData(http).spot(PriceArea.DK2, Time.startOfDay(now), Time.addDays(2, Time.startOfDay(now)))
         val data = EnergyData(emptyMap(), spot, setup)
         val yaml = EvccPrices.yaml(setup, now)
@@ -199,6 +201,17 @@ class SmartHomeLiveTest {
 
     /** Tariffs from DataHub's public price list, valid now and later, the way Eloverblik gives them. */
     private suspend fun datahub(gln: String, codes: List<String>): List<Tariff> {
+        // Energi Data Service allows a few calls a minute: wait when it says so.
+        repeat(3) {
+            val r = runCatching { datahubOnce(gln, codes) }
+            if (r.isSuccess) return r.getOrThrow()
+            if (r.exceptionOrNull()?.message?.contains("429") != true) throw r.exceptionOrNull()!!
+            delay(65_000)
+        }
+        return datahubOnce(gln, codes)
+    }
+
+    private suspend fun datahubOnce(gln: String, codes: List<String>): List<Tariff> {
         val filter = """{"GLN_Number":["$gln"],"ChargeTypeCode":[${codes.joinToString(",") { "\"$it\"" }}]}"""
         val text = http.get("https://api.energidataservice.dk/dataset/DatahubPricelist") {
             url.parameters.append("filter", filter)
