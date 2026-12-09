@@ -14,5 +14,6 @@ class StromApp : Application() {
     override fun onCreate() {
         super.onCreate()
         store = Store(this, scope)
+        com.majidkabir.stromplus.data.Reminders.load(this)
     }
 }

@@ -31,6 +31,14 @@ object Format {
         return number(v, if (a >= 100) 0 else if (a >= 10) 1 else 2) + nbsp + "kWh"
     }
     fun kW(v: Double) = number(v, 1) + nbsp + "kW"
+    /** 225 → "3 h 45 min" ("3 t 45 min" in Danish). */
+    fun duration(minutes: Int): String {
+        val h = minutes / 60
+        val m = minutes % 60
+        val hour = if (locale.language == "da") "t" else "h"
+        if (h == 0) return "$m${nbsp}min"
+        return if (m == 0) "$h$nbsp$hour" else "$h$nbsp$hour $m${nbsp}min"
+    }
     fun percent(v: Double) = number(v * 100, 0) + nbsp + "%"
 
     /** [1, 2, 3, 13] → "01–04, 13–14" */

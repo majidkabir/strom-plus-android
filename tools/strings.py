@@ -44,7 +44,7 @@ def to_ios(text):
 
 def to_android(text, en):
     """iOS placeholders to Android ones, numbered when there are several."""
-    n = len(re.findall(r"%(?:\d+\$)?(?:@|lld|s|d)", en))
+    n = len(re.findall(r"(?<!%)%(?:\d+\$)?(?:@|lld|s|d)", en))
     i = 0
 
     def sub(m):
@@ -52,10 +52,10 @@ def to_android(text, en):
         i += 1
         kind = "d" if m.group(0).endswith(("lld", "d")) else "s"
         return f"%{i}${kind}" if n > 1 else f"%{kind}"
-    out = re.sub(r"%(?:\d+\$)?(?:@|lld|s|d)", lambda m: "\0" + sub(m) + "\0", text)
+    out = re.sub(r"(?<!%)%(?:\d+\$)?(?:@|lld|s|d)", lambda m: "\0" + sub(m) + "\0", text)
     # A lone % (as in "12 %") must be doubled when the string is formatted.
     parts = out.split("\0")
-    return "".join(p if i % 2 else p.replace("%", "%%") for i, p in enumerate(parts))
+    return "".join(p if i % 2 else p.replace("%%", "\1").replace("%", "%%").replace("\1", "%%") for i, p in enumerate(parts))
 
 
 def escape(t):

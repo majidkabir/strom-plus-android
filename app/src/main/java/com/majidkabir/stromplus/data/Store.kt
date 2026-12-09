@@ -60,6 +60,10 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
 
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
+    /** Your cars; a sample car with sample data. */
+    val garage = Garage(settings, scope, MutableStateFlow(false).also { demo ->
+        scope.launch { _state.collect { demo.value = it.isDemo } }
+    })
 
     private var usage: Map<Slot, Double> = emptyMap()
     private var spot: Map<Slot, Double> = emptyMap()

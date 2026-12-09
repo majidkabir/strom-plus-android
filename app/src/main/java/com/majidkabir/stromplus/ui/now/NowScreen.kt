@@ -75,6 +75,7 @@ import com.majidkabir.stromplus.data.SyncState
 import com.majidkabir.stromplus.ui.Format
 import com.majidkabir.stromplus.ui.Launch
 import com.majidkabir.stromplus.ui.applianceIcon
+import com.majidkabir.stromplus.ui.label
 import com.majidkabir.stromplus.ui.chart.Band
 import com.majidkabir.stromplus.ui.chart.PriceChart
 import com.majidkabir.stromplus.ui.chart.pricePoints
@@ -351,7 +352,7 @@ private fun ChartCard(data: EnergyData, from: Slot, to: Slot, nowSlot: Slot, now
 @Composable
 private fun PlansCard(store: Store, data: EnergyData, now: Instant, open: () -> Unit) {
     val appliances by store.settings.appliances.collectAsState(emptyList())
-    val cars by store.settings.cars.collectAsState(emptyList())
+    val cars by store.garage.cars.collectAsState()
     val runs = cars.map { it.charge } + appliances.filter { cars.isEmpty() || it.icon != "car" }
     val plans = runs.mapNotNull { Planner.plan(it, data, now) }.sortedByDescending { it.saving }.take(3)
     val today = stringResource(R.string.today_lower)
@@ -367,7 +368,7 @@ private fun PlansCard(store: Store, data: EnergyData, now: Instant, open: () -> 
             ) {
                 IconTile(applianceIcon(plan.appliance.icon))
                 Column(Modifier.weight(1f)) {
-                    Text(plan.appliance.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(plan.appliance.label(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                     Muted(
                         if (plan.startsNow(now)) stringResource(R.string.start_now)
                         else stringResource(R.string.start_at, Format.time(plan.start), relativeDay(Time.instant(plan.start), now, today, tonight, tomorrow)),

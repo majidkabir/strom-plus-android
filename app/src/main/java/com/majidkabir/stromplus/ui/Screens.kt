@@ -11,27 +11,40 @@ import com.majidkabir.stromplus.ui.components.Muted
 import com.majidkabir.stromplus.ui.components.Page
 import com.majidkabir.stromplus.ui.now.NowScreen
 import com.majidkabir.stromplus.ui.now.Tab
+import com.majidkabir.stromplus.ui.plan.CarDetailScreen
+import com.majidkabir.stromplus.ui.plan.PlanScreen
 
 /** Pages opened inside a tab. */
 sealed interface Route {
     data class Root(val tab: Tab) : Route
+    data class Car(val id: String) : Route
 }
 
-/** The tab's own back stack, shown with Navigation 3. */
+/** Each tab keeps its own back stack, shown with Navigation 3. */
 @Composable
 fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
-    val stacks = remember { Tab.entries.associateWith { mutableStateListOf<Route>(Route.Root(it)) } }
+    val stacks = remember {
+        Tab.entries.associateWith { t ->
+            mutableStateListOf<Route>(Route.Root(t)).also { s ->
+                // Screenshots of a car's page open on it.
+                if (t == Tab.PLAN && Launch.demo && Launch.screen == "car") s += Route.Car("demo-car")
+            }
+        }
+    }
     val stack = stacks.getValue(tab)
+    val back = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     NavDisplay(
         backStack = stack,
-        onBack = { if (stack.size > 1) stack.removeAt(stack.lastIndex) },
+        onBack = { back() },
         entryProvider = entryProvider {
             entry<Route.Root> { r ->
                 when (r.tab) {
                     Tab.NOW -> NowScreen(store, go)
+                    Tab.PLAN -> PlanScreen(store) { stack += Route.Car(it) }
                     else -> Page(r.tab.name) { Card { Muted("…") } }
                 }
             }
+            entry<Route.Car> { r -> CarDetailScreen(store, r.id) { back() } }
         },
     )
 }

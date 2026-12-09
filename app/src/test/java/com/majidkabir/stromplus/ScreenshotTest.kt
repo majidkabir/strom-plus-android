@@ -42,4 +42,6 @@ class ScreenshotTest {
 
     // Whole pages, to check every card (not store pictures).
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun nowFull() = shot("full-now", "now")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun planFull() = shot("full-plan", "plan", clock = 18.5)
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carFull() = shot("full-car", "car")
 }
