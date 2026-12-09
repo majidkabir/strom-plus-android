@@ -23,6 +23,7 @@ jobs:
         env:
           PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          trap 'echo "::error::Failed at: $BASH_COMMAND"' ERR
           if [ -z "$PASS" ]; then echo "::error::Add the repository secret ANDROID_KEY_PASSWORD first."; exit 1; fi
           if [ ${#PASS} -lt 20 ]; then echo "::error::ANDROID_KEY_PASSWORD is too short: use at least 20 characters."; exit 1; fi
           if [ -f signing/upload.p12.enc ]; then echo "::error::signing/upload.p12.enc already exists. Delete it first to make a new key."; exit 1; fi
