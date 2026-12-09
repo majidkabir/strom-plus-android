@@ -1,8 +1,7 @@
 name: Release
 # Builds the signed app bundle for Google Play. Change the version in RELEASE and push to main.
-# Needs repository secrets (added by the owner): ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD,
-# ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD. With PLAY_SERVICE_ACCOUNT_JSON as well, the bundle goes to
-# the internal testing track on Google Play.
+# Signs with the upload key in signing/upload.p12.enc (made by the Signing key workflow), unlocked with the
+# ANDROID_KEY_PASSWORD secret. With PLAY_SERVICE_ACCOUNT_JSON as well, the bundle goes to internal testing.
 on:
   push:
     branches: [main]
@@ -40,22 +39,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: 9.9.3
-      - name: Check the signing secrets
+      - name: Check the signing key
         env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KS" ]; then
-            echo "::error::Signing secrets are missing. Add ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD."
+          if [ -z "$PASS" ] || [ ! -f signing/upload.p12.enc ]; then
+            echo "::error::No upload key yet: add the ANDROID_KEY_PASSWORD secret and run the Signing key workflow."
             exit 1
           fi
       - name: Build the signed bundle
         env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          SIGNING_KEY_ALIAS: upload
         run: |
-          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in signing/upload.p12.enc -out "$RUNNER_TEMP/upload.jks" -pass env:PASS
           export SIGNING_STORE_FILE="$RUNNER_TEMP/upload.jks"
           export VERSION_NAME="$(tr -d '[:space:]' < RELEASE)"
           export VERSION_CODE=$((100 + ${{ github.run_number }}))

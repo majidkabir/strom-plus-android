@@ -1,0 +1,41 @@
+name: Signing key
+# Makes the upload key for Google Play once, locked with the ANDROID_KEY_PASSWORD secret, and keeps the locked
+# file in signing/upload.p12.enc. Google Play keeps the real app signing key; this key only signs uploads and
+# Google can reset it. Run it by pushing to a branch named signing/make.
+on:
+  push:
+    branches: ['signing/make']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Make and lock the key
+        env:
+          PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$PASS" ]; then echo "::error::Add the repository secret ANDROID_KEY_PASSWORD first."; exit 1; fi
+          if [ ${#PASS} -lt 20 ]; then echo "::error::ANDROID_KEY_PASSWORD is too short: use at least 20 characters."; exit 1; fi
+          if [ -f signing/upload.p12.enc ]; then echo "::error::signing/upload.p12.enc already exists. Delete it first to make a new key."; exit 1; fi
+          dir=$(mktemp -d)
+          keytool -genkeypair -keystore "$dir/upload.p12" -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 \
+            -validity 10000 -dname "CN=Majid Ghafouri, O=Strom Plus, C=DK" -storepass:env PASS -keypass:env PASS -noprompt
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$dir/upload.p12" -out signing/upload.p12.enc -pass env:PASS
+          # The certificate is public: Google Play asks for it (upload key) when App Signing is set up.
+          keytool -exportcert -rfc -keystore "$dir/upload.p12" -storetype PKCS12 -alias upload -storepass:env PASS > signing/upload-certificate.pem
+          fp=$(keytool -list -keystore "$dir/upload.p12" -storetype PKCS12 -alias upload -storepass:env PASS | grep -o 'SHA-256.*\|([0-9A-F:]\{95\})' | head -1)
+          rm -rf "$dir"
+          echo "::notice::Upload key made. $fp"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/upload.p12.enc signing/upload-certificate.pem
+          git commit -m "Upload key for Google Play (locked with ANDROID_KEY_PASSWORD)"
+          git push origin HEAD:main
