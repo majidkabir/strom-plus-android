@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/icon.py from tools/icon.svg (the iOS app's icon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="17.754" android:translateY="17.754" android:scaleX="0.07079" android:scaleY="0.07079">
+        <path android:pathData="M473.4,805.5 L467.6,849.3" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M398.7,785.5 L385.2,818.1" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M331.8,746.8 L317.5,765.5" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M277.2,692.2 L263.2,702.9" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M238.5,625.3 L216.8,634.3" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M218.5,550.6 L182.6,555.4" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M218.5,473.4 L165.0,466.3" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M238.5,398.7 L164.9,368.2" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M277.2,331.8 L213.3,282.8" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M331.8,277.2 L296.8,231.6" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M398.7,238.5 L381.9,198.0" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M473.4,218.5 L469.1,186.4" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M550.6,218.5 L553.4,197.2" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M625.3,238.5 L633.5,218.7" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M692.2,277.2 L712.1,251.2" android:strokeColor="#22b86f" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M746.8,331.8 L783.7,303.5" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M785.5,398.7 L847.9,372.9" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M805.5,473.4 L909.3,459.7" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M805.5,550.6 L932.4,567.3" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M785.5,625.3 L882.4,665.4" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M746.8,692.2 L801.5,734.1" android:strokeColor="#ef4d3c" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M692.2,746.8 L724.2,788.6" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M625.3,785.5 L644.1,831.0" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <path android:pathData="M550.6,805.5 L556.9,853.1" android:strokeColor="#f5a623" android:strokeWidth="56" android:strokeLineCap="round" />
+        <group android:translateX="512" android:translateY="512" android:scaleX="0.42" android:scaleY="0.42">
+            <group android:translateX="-518" android:translateY="-515">
+                <path android:pathData="M585 150 L300 560 L490 560 L410 880 L735 430 L542 430 L640 150 Z">
+                    <aapt:attr name="android:fillColor">
+                        <gradient android:type="linear" android:startX="0" android:startY="150" android:endX="0" android:endY="880">
+                            <item android:offset="0" android:color="#FFFFE46B" />
+                            <item android:offset="1" android:color="#FFFFB52E" />
+                        </gradient>
+                    </aapt:attr>
+                </path>
+            </group>
+        </group>
+    </group>
+</vector>
