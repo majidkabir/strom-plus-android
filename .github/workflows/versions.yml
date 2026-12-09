@@ -25,6 +25,12 @@ jobs:
           g androidx.glance glance-appwidget
           g androidx.work work-runtime-ktx
           g androidx.datastore datastore-preferences
+      - name: Newest stable versions, part 2
+        run: |
+          stable() { grep -oE '<version>[^<]+</version>' | sed -E 's#</?version>##g' | grep -viE 'alpha|beta|rc|dev|eap|snapshot|-m[0-9]' | sort -V | tail -1; }
+          g() { url="https://dl.google.com/android/maven2/$(echo $1 | tr . /)/$2/maven-metadata.xml"; echo "::notice::$1:$2 $(curl -fsSL "$url" | stable)"; }
+          c() { url="https://repo1.maven.org/maven2/$(echo $1 | tr . /)/$2/maven-metadata.xml"; echo "::notice::$1:$2 $(curl -fsSL "$url" | stable)"; }
+          p() { url="https://plugins.gradle.org/m2/$(echo $1 | tr . /)/$1.gradle.plugin/maven-metadata.xml"; echo "::notice::plugin $1 $(curl -fsSL "$url" | stable)"; }
           g androidx.core core-ktx
           c org.jetbrains.kotlinx kotlinx-serialization-json
           c org.jetbrains.kotlinx kotlinx-coroutines-android
