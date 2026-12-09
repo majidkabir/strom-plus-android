@@ -6,9 +6,6 @@ import androidx.compose.runtime.remember
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.majidkabir.stromplus.data.Store
-import com.majidkabir.stromplus.ui.components.Card
-import com.majidkabir.stromplus.ui.components.Muted
-import com.majidkabir.stromplus.ui.components.Page
 import com.majidkabir.stromplus.ui.now.NowScreen
 import com.majidkabir.stromplus.ui.now.Tab
 import com.majidkabir.stromplus.ui.plan.CarDetailScreen
@@ -16,6 +13,7 @@ import com.majidkabir.stromplus.ui.plan.PlanScreen
 import com.majidkabir.stromplus.ui.insights.InsightsScreen
 import com.majidkabir.stromplus.ui.battery.BatteryScreen
 import com.majidkabir.stromplus.ui.solar.SolarScreen
+import com.majidkabir.stromplus.ui.settings.SettingsScreen
 import com.majidkabir.stromplus.ui.usage.UsageScreen
 
 /** Pages opened inside a tab. */
@@ -27,7 +25,7 @@ sealed interface Route {
 
 /** Each tab keeps its own back stack, shown with Navigation 3. */
 @Composable
-fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
+fun Screens(store: Store, tab: Tab, onboarding: Boolean, setOnboarding: (Boolean) -> Unit, go: (Tab) -> Unit) {
     val stacks = remember {
         Tab.entries.associateWith { t ->
             mutableStateListOf<Route>(Route.Root(t)).also { s ->
@@ -49,7 +47,7 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
                     Tab.PLAN -> PlanScreen(store) { stack += Route.Car(it) }
                     Tab.USAGE -> UsageScreen(store)
                     Tab.INSIGHTS -> InsightsScreen(store) { stack += Route.Sub(it) }
-                    else -> Page(r.tab.name) { Card { Muted("…") } }
+                    Tab.SETTINGS -> SettingsScreen(store, onboarding, setOnboarding)
                 }
             }
             entry<Route.Car> { r -> CarDetailScreen(store, r.id) { back() } }
@@ -57,7 +55,7 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
                 when (r.page) {
                     "battery" -> BatteryScreen(store) { back() }
                     "solar" -> SolarScreen(store) { back() }
-                    else -> Page(r.page) { Card { Muted("…") } }
+                    else -> Unit
                 }
             }
         },

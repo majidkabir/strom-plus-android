@@ -376,7 +376,7 @@ private fun DayCard(d: BatteryDay, size: Double, best: Int?, index: Int, count: 
             HourBars(d.use.indices.map { listOf(d.discharge[it] to Palette.saving, max(0.0, d.use[it] - d.discharge[it]) to Color(0xFFC7C7CC), d.charge[it] to Palette.spot) }, moment, 120.dp, "kWh", 3)
             LevelArea(d.stored, size, moment, Palette.saving, 78.dp, stringResource(R.string.battery_level))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Legend(Palette.spot, stringResource(R.string.charging_from_grid))
             Legend(Palette.saving, stringResource(R.string.use_from_battery))
             Legend(Color(0xFFC7C7CC), stringResource(R.string.use_from_grid))

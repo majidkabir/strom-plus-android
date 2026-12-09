@@ -27,6 +27,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.majidkabir.stromplus.data.Store
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.rounded.Lightbulb
 import com.majidkabir.stromplus.ui.Launch
 import com.majidkabir.stromplus.ui.Screens
 import com.majidkabir.stromplus.ui.now.Tab
@@ -45,20 +49,37 @@ class MainActivity : ComponentActivity() {
             StromTheme { StromPlus(app.store) }
         }
     }
+
+    override fun onRestart() {
+        super.onRestart()
+        // Back in the app: fetch what's new (a sync only fetches what is missing).
+        val store = (application as StromApp).store
+        if (!Launch.demo && !store.state.value.isDemo) lifecycleScope.launch { store.sync() }
+    }
 }
 
 private val tabs = listOf(
     Triple(Tab.NOW, R.string.tab_now, Icons.Rounded.Bolt),
     Triple(Tab.PLAN, R.string.tab_plan, Icons.Rounded.CalendarMonth),
     Triple(Tab.USAGE, R.string.tab_usage, Icons.Rounded.StackedBarChart),
-    Triple(Tab.INSIGHTS, R.string.tab_insights, Icons.Rounded.Insights),
+    Triple(Tab.INSIGHTS, R.string.tab_insights, Icons.Rounded.Lightbulb),
     Triple(Tab.SETTINGS, R.string.tab_settings, Icons.Rounded.Settings),
 )
 
 /** Five tabs, like the iOS app. Each keeps its own stack of pages. */
 @Composable
 fun StromPlus(store: Store) {
-    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else null } ?: Tab.NOW) }
+    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else if (s == "onboarding") Tab.SETTINGS else null } ?: Tab.NOW) }
+    var onboarding by rememberSaveable { mutableStateOf(Launch.demo && Launch.screen == "onboarding") }
+    LaunchedEffect(Unit) {
+        // The first time, show how to connect the meter.
+        if (Launch.demo) return@LaunchedEffect
+        if (!store.state.value.hasToken && !store.settings.onboarded()) {
+            store.settings.setOnboarded()
+            tab = Tab.SETTINGS
+            onboarding = true
+        }
+    }
     Scaffold(
         bottomBar = {
             NavigationBar {
@@ -72,7 +93,7 @@ fun StromPlus(store: Store) {
         },
     ) { inner ->
         Box(Modifier.fillMaxSize().background(LocalSurfaces.current.page).padding(bottom = inner.calculateBottomPadding()).consumeWindowInsets(inner)) {
-            Screens(store, tab) { tab = it }
+            Screens(store, tab, onboarding, { onboarding = it }) { tab = it }
         }
     }
 }

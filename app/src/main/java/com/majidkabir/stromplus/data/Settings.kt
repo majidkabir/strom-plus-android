@@ -45,6 +45,7 @@ class Settings(context: Context) {
         val batteryPrice = doublePreferencesKey("battery.price")
         val solarPrice = doublePreferencesKey("solar.price")
         val solarBattery = doublePreferencesKey("solar.battery")
+        val onboarded = booleanPreferencesKey("onboarded")
     }
 
     private suspend fun <T> read(f: (Preferences) -> T): T = f(store.data.first())
@@ -105,6 +106,9 @@ class Settings(context: Context) {
     val solarPrice: Flow<Double> = store.data.map { it[K.solarPrice] ?: 0.0 }
     /** A battery next to the panels (0 = none); its power and efficiency are the Home battery page's. */
     val solarBattery: Flow<Double> = store.data.map { it[K.solarBattery] ?: 0.0 }
+    /** The Eloverblik guide has been shown once. */
+    suspend fun onboarded() = read { it[K.onboarded] ?: false }
+    suspend fun setOnboarded() = store.edit { it[K.onboarded] = true }
     suspend fun setSolarBattery(kWh: Double) = store.edit { it[K.solarBattery] = kWh }
     suspend fun setBattery(kW: Double? = null, roundTrip: Double? = null, size: Double? = null, price: Double? = null) = store.edit {
         kW?.let { v -> it[K.batteryKW] = v }
