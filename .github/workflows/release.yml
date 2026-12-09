@@ -24,7 +24,7 @@ jobs:
           java-version: 21
       - uses: actions/setup-go@v6
         with:
-          go-version: '1.24'
+          go-version: 'stable'
           cache-dependency-path: tesla/go.mod
       - name: Tesla library from cache
         id: tesla
