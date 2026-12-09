@@ -1,0 +1,37 @@
+name: Versions
+# Lists the newest stable version of every tool and library the app uses, so it can stay on the latest.
+# Push to `versions/**` (or run it by hand) and read the run's notices.
+on:
+  push:
+    branches: ['versions/**']
+  workflow_dispatch:
+jobs:
+  versions:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Newest stable versions
+        run: |
+          stable() { grep -oE '<version>[^<]+</version>' | sed -E 's#</?version>##g' | grep -viE 'alpha|beta|rc|dev|eap|snapshot|-m[0-9]' | sort -V | tail -1; }
+          g() { url="https://dl.google.com/android/maven2/$(echo $1 | tr . /)/$2/maven-metadata.xml"; echo "::notice::$1:$2 $(curl -fsSL "$url" | stable)"; }
+          c() { url="https://repo1.maven.org/maven2/$(echo $1 | tr . /)/$2/maven-metadata.xml"; echo "::notice::$1:$2 $(curl -fsSL "$url" | stable)"; }
+          p() { url="https://plugins.gradle.org/m2/$(echo $1 | tr . /)/$1.gradle.plugin/maven-metadata.xml"; echo "::notice::plugin $1 $(curl -fsSL "$url" | stable)"; }
+          g com.android.tools.build gradle
+          c org.jetbrains.kotlin kotlin-gradle-plugin
+          g androidx.compose compose-bom
+          g androidx.compose.material3 material3
+          g androidx.activity activity-compose
+          g androidx.navigation3 navigation3-runtime
+          g androidx.lifecycle lifecycle-viewmodel-compose
+          g androidx.glance glance-appwidget
+          g androidx.work work-runtime-ktx
+          g androidx.datastore datastore-preferences
+          g androidx.core core-ktx
+          c org.jetbrains.kotlinx kotlinx-serialization-json
+          c org.jetbrains.kotlinx kotlinx-coroutines-android
+          c io.ktor ktor-client-okhttp
+          c io.github.takahirom.roborazzi roborazzi
+          c org.robolectric robolectric
+          c junit junit
+          p io.github.takahirom.roborazzi
+          echo "::notice::gradle $(curl -fsSL https://services.gradle.org/versions/current | python3 -c 'import json,sys;print(json.load(sys.stdin)["version"])')"
+          echo "::notice::sdkmanager platforms $(ls $ANDROID_HOME/platforms 2>/dev/null | tr '\n' ' ') build-tools $(ls $ANDROID_HOME/build-tools 2>/dev/null | tail -3 | tr '\n' ' ')"
