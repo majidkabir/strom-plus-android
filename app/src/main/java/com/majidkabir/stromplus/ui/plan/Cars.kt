@@ -133,9 +133,10 @@ private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
 @Composable
 fun CarsSection(store: Store, cars: List<Car>, now: Instant, open: (String) -> Unit, add: () -> Unit) {
     val data = store.state.collectAsState().value.data
+    val evccOn = store.links.state.collectAsState().value.evcc != null
     for (car in cars) {
         Box(Modifier.clip(RoundedCornerShape(20.dp)).clickable { open(car.id) }) {
-            CarCard(car, data?.let { Planner.plan(car.charge, it, now) }, now)
+            CarCard(car, data?.let { Planner.plan(car.charge, it, now) }, now, car.evcc != null && evccOn)
         }
     }
     if (cars.isEmpty()) {
@@ -159,7 +160,7 @@ fun CarsSection(store: Store, cars: List<Car>, now: Instant, open: (String) -> U
 }
 
 @Composable
-private fun CarCard(car: Car, plan: Plan?, now: Instant) {
+private fun CarCard(car: Car, plan: Plan?, now: Instant, evcc: Boolean = false) {
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CarBadge(car, 52.dp)
@@ -178,7 +179,11 @@ private fun CarCard(car: Car, plan: Plan?, now: Instant) {
                 Column(Modifier.weight(1f)) {
                     Muted(stringResource(R.string.to_percent_by, car.targetPercent.toInt(), clock(car.readyBy)).uppercase(Format.locale), style = MaterialTheme.typography.labelMedium)
                     Text(
-                        if (plan.startsNow(now)) stringResource(R.string.charge_now) else stringResource(R.string.plug_in_start, Format.time(plan.start)),
+                        when {
+                            plan.startsNow(now) -> stringResource(R.string.charge_now)
+                            evcc -> stringResource(R.string.plug_in_evcc_start, Format.time(plan.start))
+                            else -> stringResource(R.string.plug_in_start, Format.time(plan.start))
+                        },
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     )
                 }

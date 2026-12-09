@@ -22,6 +22,8 @@ object Launch {
     var video = false; private set
     /** Sample evcc and Home Assistant, for pictures of those features. */
     var smart = false; private set
+    /** A setup sheet to open, for its picture: prices (evcc) or eds. */
+    var sheet: String? = null; private set
 
     fun read(intent: Intent?) {
         val e = intent?.extras ?: return
@@ -33,12 +35,14 @@ object Launch {
         hour = e.getString("hour")?.toDoubleOrNull()
         video = e.getString("video") == "true"
         smart = e.getString("smart") == "true"
+        sheet = e.getString("sheet")
     }
 
     /** For tests. */
-    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null, smart: Boolean = false) {
+    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null, smart: Boolean = false, sheet: String? = null) {
         demo = true
         this.smart = smart
+        this.sheet = sheet
         this.screen = screen
         this.clock = clock
         this.section = section

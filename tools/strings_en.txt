@@ -639,3 +639,5 @@ power_now_cost = Using %@ now: %@ an hour
 evcc_mode_now = Fast
 evcc_mode_off = Off
 cheap_share_today = **%@** of it at cheap hours
+plug_in_evcc_start = Plug in, evcc starts %@
+starts_by_itself = Starts by itself

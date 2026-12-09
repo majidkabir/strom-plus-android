@@ -96,3 +96,5 @@ power_now_cost = Bruger %@ nu: %@ i timen
 evcc_mode_now = Hurtig
 evcc_mode_off = Fra
 cheap_share_today = **%@** af det i billige timer
+plug_in_evcc_start = Sæt i, evcc starter %@
+starts_by_itself = Starter af sig selv

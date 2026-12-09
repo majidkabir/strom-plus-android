@@ -215,7 +215,7 @@ private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Inst
     val muted = LocalSurfaces.current.muted
     val autoOn = auto?.at?.takeIf { it.isAfter(now.minusSeconds(60)) }
     val detail = when {
-        autoOn != null -> stringResource(R.string.auto_start_at, Format.time(autoOn))
+        autoOn != null -> stringResource(R.string.starts_by_itself)
         auto?.started != null && Time.daysBetween(auto.started, now) == 0 -> stringResource(R.string.auto_started, Format.time(auto.started))
         plan == null -> stringResource(R.string.waiting_for_prices)
         plan.startsNow(now) -> Format.duration(a.minutes)

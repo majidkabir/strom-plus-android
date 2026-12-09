@@ -123,7 +123,7 @@ fun SmartHomeScreen(store: Store, back: () -> Unit) {
 
 @Composable
 private fun EvccCard(store: Store, evcc: EvccStatus?, setup: PriceSetup) {
-    var pricesSheet by remember { mutableStateOf(false) }
+    var pricesSheet by remember { mutableStateOf(com.majidkabir.stromplus.ui.Launch.demo && com.majidkabir.stromplus.ui.Launch.sheet == "prices") }
     Card(Modifier.section("evcc")) {
         if (evcc == null) {
             CardTitle("evcc", stringResource(R.string.evcc_pitch), Icons.Rounded.EvStation)

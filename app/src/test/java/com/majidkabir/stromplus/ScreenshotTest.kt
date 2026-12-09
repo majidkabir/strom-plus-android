@@ -28,8 +28,8 @@ class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     /** `until`: a text that shows once the page has finished its work in the background. */
-    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null, smart: Boolean = false) {
-        Launch.set(screen = screen, clock = clock, smart = smart)
+    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null, smart: Boolean = false, sheet: String? = null) {
+        Launch.set(screen = screen, clock = clock, smart = smart, sheet = sheet)
         val app = ApplicationProvider.getApplicationContext<StromApp>()
         app.store.start(true, smart, Launch.now())
         runBlocking { withTimeout(60_000) { app.store.state.first { it.data != null } } }
@@ -83,4 +83,6 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun planSmart() = shot("full-plan-smart", "plan", clock = 18.5, smart = true, until = "Starts by itself")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carSmart() = shot("full-car-smart", "car", smart = true, until = "Sent to evcc")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsSmart() = shot("full-settings-smart", "settings", smart = true)
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun smartHomeEmpty() = shot("full-smarthome-empty", "smarthome")
+    @Test fun smartHomePrices() = shot("smarthome-prices", "smarthome", smart = true, sheet = "prices", until = "Copy the formula")
 }
