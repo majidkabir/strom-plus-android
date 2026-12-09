@@ -83,7 +83,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         screenshots = demoArgs
         scope.launch(Dispatchers.Default) {
             tesla.load()
-            links.start().join()
+            links.load()
             if (demoArgs || settings.demo()) loadDemo() else loadSaved()
             if (sampleLinks) {
                 // Pictures of the Home Assistant and evcc features: a linked car, a dishwasher Home Assistant starts.

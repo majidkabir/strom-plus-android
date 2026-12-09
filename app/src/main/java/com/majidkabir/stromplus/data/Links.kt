@@ -113,7 +113,8 @@ class LinkStore(context: Context, private val scope: CoroutineScope) {
     @Serializable
     private data class TokensDto(val access: String, val expires: Long? = null, val refresh: String? = null)
 
-    fun start() = scope.launch {
+    /** Reads what was saved. Runs inside the store's own start, off the main thread. */
+    suspend fun load() {
         val p = prefs.data.first()
         _state.value = Links(
             evcc = p[K.evcc]?.let { EvccStatus(it) },
