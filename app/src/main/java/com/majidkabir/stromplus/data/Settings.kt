@@ -44,6 +44,7 @@ class Settings(context: Context) {
         val batterySize = doublePreferencesKey("battery.size")
         val batteryPrice = doublePreferencesKey("battery.price")
         val solarPrice = doublePreferencesKey("solar.price")
+        val solarBattery = doublePreferencesKey("solar.battery")
     }
 
     private suspend fun <T> read(f: (Preferences) -> T): T = f(store.data.first())
@@ -100,8 +101,11 @@ class Settings(context: Context) {
     val batteryKW: Flow<Double> = store.data.map { it[K.batteryKW] ?: 5.0 }
     val batteryRoundTrip: Flow<Double> = store.data.map { it[K.batteryRoundTrip] ?: 0.9 }
     val batterySize: Flow<Double> = store.data.map { it[K.batterySize] ?: 10.0 }
-    val batteryPrice: Flow<Double> = store.data.map { it[K.batteryPrice] ?: 45_000.0 }
-    val solarPrice: Flow<Double> = store.data.map { it[K.solarPrice] ?: 60_000.0 }
+    val batteryPrice: Flow<Double> = store.data.map { it[K.batteryPrice] ?: 0.0 }
+    val solarPrice: Flow<Double> = store.data.map { it[K.solarPrice] ?: 0.0 }
+    /** A battery next to the panels (0 = none); its power and efficiency are the Home battery page's. */
+    val solarBattery: Flow<Double> = store.data.map { it[K.solarBattery] ?: 0.0 }
+    suspend fun setSolarBattery(kWh: Double) = store.edit { it[K.solarBattery] = kWh }
     suspend fun setBattery(kW: Double? = null, roundTrip: Double? = null, size: Double? = null, price: Double? = null) = store.edit {
         kW?.let { v -> it[K.batteryKW] = v }
         roundTrip?.let { v -> it[K.batteryRoundTrip] = v }

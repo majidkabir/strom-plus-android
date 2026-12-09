@@ -10,3 +10,4 @@ less = Mindre
 more = Mere
 reminder_channel = Påmindelser fra Plan
 back = Tilbage
+and = og
