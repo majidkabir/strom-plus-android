@@ -13,6 +13,7 @@ import com.majidkabir.stromplus.ui.now.NowScreen
 import com.majidkabir.stromplus.ui.now.Tab
 import com.majidkabir.stromplus.ui.plan.CarDetailScreen
 import com.majidkabir.stromplus.ui.plan.PlanScreen
+import com.majidkabir.stromplus.ui.usage.UsageScreen
 
 /** Pages opened inside a tab. */
 sealed interface Route {
@@ -41,6 +42,7 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
                 when (r.tab) {
                     Tab.NOW -> NowScreen(store, go)
                     Tab.PLAN -> PlanScreen(store) { stack += Route.Car(it) }
+                    Tab.USAGE -> UsageScreen(store)
                     else -> Page(r.tab.name) { Card { Muted("…") } }
                 }
             }

@@ -183,10 +183,37 @@
     <string name="other_car">Anden bil</string>
     <string name="make">Mærke</string>
     <string name="usable_battery">Brugbart batteri</string>
-    <string name="car_figures_note" formatted="false">Udfyldt med typiske tal for modellen. \"Lader med\" er det laveste af, hvad bilen og din ladeboks kan (11 kW for de fleste biler på en 3-faset ladeboks). Cirka 10 %% går tabt som varme under opladning.</string>
+    <string name="car_figures_note" formatted="false">Udfyldt med typiske tal for modellen. \"Lader med\" er det laveste af, hvad bilen og din ladeboks kan (11 kW for de fleste biler på en 3-faset ladeboks). Cirka 10 % går tabt som varme under opladning.</string>
     <string name="remove_car">Fjern bil</string>
     <string name="remove_name">Fjern %s?</string>
     <string name="remove">Fjern</string>
+    <string name="day">Dag</string>
+    <string name="month">Måned</string>
+    <string name="year">År</string>
+    <string name="no_usage_yet">Intet forbrug endnu</string>
+    <string name="connect_eloverblik">Forbind Eloverblik</string>
+    <string name="no_usage_text">DataHub har som regel gårsdagens forbrug om morgenen. Træk ned for at tjekke.</string>
+    <string name="connect_usage_text">Strøm+ læser din måler via Eloverblik. Tilføj dit token i Indstillinger.</string>
+    <string name="all_years">Alle år</string>
+    <string name="previous">Forrige</string>
+    <string name="next">Næste</string>
+    <string name="months_n">%d md</string>
+    <string name="usage_not_in_datahub">Forbruget for perioden er ikke i DataHub endnu. Det kommer som regel dagen efter.</string>
+    <string name="hours_of_each_day">timer på hver dag</string>
+    <string name="total">I alt</string>
+    <string name="share_at_cheap_hours">**%s** i billige timer</string>
+    <string name="avg_price">· gns. %s</string>
+    <string name="how_to_read">Sådan læser du det</string>
+    <string name="faint_bars">Svage søjler: resten af måneden med dit gennemsnit indtil nu, %s om dagen.</string>
+    <string name="where_money_went">Hvor pengene gik hen</string>
+    <string name="less_than">%1$s mindre end %2$s</string>
+    <string name="more_than">%1$s mere end %2$s</string>
+    <string name="then_use_down">%1$s dengang · forbrug ned %2$s</string>
+    <string name="then_use_up">%1$s dengang · forbrug op %2$s</string>
+    <string name="the_day_before">dagen før</string>
+    <string name="the_month_before">måneden før</string>
+    <string name="the_year_before">året før</string>
+    <string name="before">før</string>
     <string name="explain_price_now" formatted="false">Hvad 1 kWh koster dig i dette kvarter, alt inklusive: selve strømmen (spotpris), nettariffer, elafgift, dit elselskabs tillæg og 25 % moms.\n\n1 kWh svarer cirka til én kørsel med opvaskemaskinen eller 6 km i en elbil.\n\n\"Billig\", \"Normal\" og \"Dyr\" sammenligner prisen med alle kendte priser fra nu til i morgen aften: den billigste tredjedel er grøn, den dyreste tredjedel er rød.</string>
     <string name="explain_price_clock">Ringen er et 24-timers ur over det kommende døgn: middag øverst og midnat nederst, som solens gang. Hver stråle er et kvarter. Dens længde er prisen for en kWh på det tidspunkt, målt fra nul: dobbelt pris, dobbelt stråle.\n\nViseren peger på nu. Den gule bue er dagslys, og den blå bue er nat. Den grønne kile markerer den billigste time de næste 8 timer. Korte grå streger er timer, hvor priserne ikke er offentliggjort endnu.\n\nTryk på en stråle, eller hold og træk rundt i ringen, for at se prisen på et andet tidspunkt.</string>
     <string name="explain_price_chart">Hver søjle er den fulde pris for 1 kWh i en time (eller et kvarter). Grønne søjler er den billigste tredjedel, røde den dyreste tredjedel.\n\nDen stiplede linje er nu. Det grønne bånd er den billigste time de næste 8 timer, samme tidspunkt som rådet øverst peger på.\n\nMorgendagens priser offentliggøres omkring kl. 13 hver dag.</string>

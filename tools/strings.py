@@ -73,6 +73,8 @@ def write(path, items):
         for k, v in items:
             plain = "%" in v and not re.search(r"%(\d+\$)?[sd]", v)
             attr = ' formatted="false"' if plain else ""
+            if plain:
+                v = v.replace("%%", "%")
             f.write(f'    <string name="{k}"{attr}>{escape(v)}</string>\n')
         f.write("</resources>\n")
 

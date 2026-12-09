@@ -58,7 +58,7 @@ private val tabs = listOf(
 /** Five tabs, like the iOS app. Each keeps its own stack of pages. */
 @Composable
 fun StromPlus(store: Store) {
-    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else null } ?: Tab.NOW) }
+    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else null } ?: Tab.NOW) }
     Scaffold(
         bottomBar = {
             NavigationBar {

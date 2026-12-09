@@ -71,7 +71,9 @@ fun SliderRow(label: String, value: Double, range: ClosedFloatingPointRange<Doub
         val steps = ((range.endInclusive - range.start) / step).roundToInt() - 1
         Slider(
             value = value.toFloat(), onValueChange = { set(((it / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)) },
-            valueRange = range.start.toFloat()..range.endInclusive.toFloat(), steps = maxOf(0, steps),
+            valueRange = range.start.toFloat()..range.endInclusive.toFloat(),
+            // Many steps would draw a row of dots; snap in the callback instead.
+            steps = if (steps in 1..12) steps else 0,
         )
     }
 }
