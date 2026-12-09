@@ -1,6 +1,7 @@
 package com.majidkabir.stromplus
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -26,13 +27,15 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false) {
+    /** `until`: a text that shows once the page has finished its work in the background. */
+    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null) {
         Launch.set(screen = screen, clock = clock)
         val app = ApplicationProvider.getApplicationContext<StromApp>()
         app.store.start(true)
         runBlocking { withTimeout(60_000) { app.store.state.first { it.data != null } } }
         compose.setContent { StromTheme(dark = dark) { StromPlus(app.store) } }
         compose.waitForIdle()
+        if (until != null) compose.waitUntil(120_000) { compose.onAllNodesWithText(until, substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
     }
 
@@ -45,7 +48,7 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun planFull() = shot("full-plan", "plan", clock = 18.5)
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carFull() = shot("full-car", "car")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageFull() = shot("full-usage", "usage")
-    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun insightsFull() = shot("full-insights", "insights")
-    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun batteryFull() = shot("full-battery", "battery")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun insightsFull() = shot("full-insights", "insights", until = "Day by day")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun batteryFull() = shot("full-battery", "battery", until = "Lower bill")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageDayFull() = shot("full-usage-day", "usage-day")
 }
