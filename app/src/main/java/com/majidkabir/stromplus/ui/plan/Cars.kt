@@ -175,7 +175,7 @@ private fun CarCard(car: Car, plan: Plan?, now: Instant, evcc: Boolean = false) 
         }
         if (plan != null) {
             Divider()
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Muted(stringResource(R.string.to_percent_by, car.targetPercent.toInt(), clock(car.readyBy)).uppercase(Format.locale), style = MaterialTheme.typography.labelMedium)
                     Text(
