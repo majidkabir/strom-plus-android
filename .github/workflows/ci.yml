@@ -43,6 +43,11 @@ jobs:
         run: gradle :core:test --stacktrace 2>&1 | tee core.log; exit ${PIPESTATUS[0]}
       - name: Build
         run: gradle :app:assembleDebug --stacktrace 2>&1 | tee build.log; exit ${PIPESTATUS[0]}
+      - uses: actions/upload-artifact@v5
+        with:
+          name: strom-plus-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 14
       - name: Screens
         run: gradle :app:recordRoborazziDebug --stacktrace 2>&1 | tee shots.log; exit ${PIPESTATUS[0]}
       - name: Report errors
