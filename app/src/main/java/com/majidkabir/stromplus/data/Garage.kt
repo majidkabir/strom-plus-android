@@ -25,6 +25,9 @@ class Garage(private val settings: Settings, private val scope: CoroutineScope, 
     val petrol: StateFlow<Pair<Double, Double>> = combine(settings.petrolPrice, settings.petrolLitres) { p, l -> p to l }
         .stateIn(scope, SharingStarted.Eagerly, 17.0 to 6.0)
 
+    /** The sample car, set directly (for pictures with sample data). */
+    fun sample(car: Car) { demoCars.value = listOf(car) }
+
     fun update(car: Car) = edit { list -> if (list.any { it.id == car.id }) list.map { if (it.id == car.id) car else it } else list + car }
 
     fun remove(car: Car) {

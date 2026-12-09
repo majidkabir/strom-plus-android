@@ -49,6 +49,7 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
       - name: Screens
+        timeout-minutes: 25
         run: gradle :app:recordRoborazziDebug --stacktrace 2>&1 | tee shots.log; exit ${PIPESTATUS[0]}
       - name: Report errors
         if: failure()
@@ -58,6 +59,8 @@ jobs:
             [ -f $f ] || continue
             { grep -E '^e: ' $f | head -25; awk '/What went wrong/{p=1;n=0} p&&n<30{print;n++}' $f | grep -vE '^\s*$|^\* Try|gradle/actions|^\s+at |Run with|help.gradle|Exception is:' ; } | head -60 | cut -c1-300 | paste -sd'\n' | split -l 6 --filter='echo "::error::'"$f"': $(paste -sd"|" -)"' -
           done
+          # The test that was running when it stopped.
+          [ -f shots.log ] && grep -E " > .* (STARTED|FAILED)" shots.log | tail -3 | sed 's/^/::error::last /'
           for x in app/build/test-results/*/*.xml core/build/test-results/test/*.xml; do
             [ -f "$x" ] || continue
             grep -oE '<failure message="[^"]{0,600}' "$x" | head -5 | while IFS= read -r l; do echo "::error::$x ${l}"; done

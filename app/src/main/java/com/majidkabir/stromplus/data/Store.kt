@@ -89,7 +89,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
                 // Pictures of the Home Assistant and evcc features: a linked car, a dishwasher Home Assistant starts.
                 links.startSample(_state.value.data, sampleNow)
                 val car = com.majidkabir.stromplus.core.Car.demo(sampleNow).copy(evcc = "model_y")
-                garage.update(car.copy(sentStart = com.majidkabir.stromplus.core.Planner.deadline(car.readyBy, car.charge.minutes, sampleNow)))
+                garage.sample(car.copy(sentStart = com.majidkabir.stromplus.core.Planner.deadline(car.readyBy, car.charge.minutes, sampleNow)))
                 settings.saveAppliances(com.majidkabir.stromplus.core.Appliance.presets.map { if (it.id == "dishwasher") it.copy(starter = "switch.dishwasher") else it })
             }
             if (!_state.value.isDemo) sync()
