@@ -395,7 +395,8 @@ private fun TodayCard(store: Store, data: EnergyData, now: Instant, isDemo: Bool
     if (isDemo && !store.links.sample) return
     if (ha.meter == null && ha.power == null) return
     LaunchedEffect(ha.power) {
-        if (ha.power == null) return@LaunchedEffect
+        // Live power every 30 seconds while the page is open (not for sample pictures: they must settle).
+        if (ha.power == null || store.links.sample) return@LaunchedEffect
         while (true) {
             store.links.refreshPower()
             delay(30_000)
