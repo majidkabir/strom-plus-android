@@ -79,6 +79,14 @@ class TariffSchedule(tariffs: List<Tariff>) {
 
     val isEmpty: Boolean get() = pieces.all { p -> p.quarters.all { it == 0.0 } }
 
+    /** The summed tariffs in force at `now`, then each later change: (from, 96 values without VAT). */
+    fun piecesFrom(now: Instant): List<Pair<Instant, DoubleArray>> {
+        val current = pieces.indexOfLast { !it.from.isAfter(now) }.coerceAtLeast(0)
+        val out = mutableListOf(pieces[current].from to pieces[current].quarters)
+        for (p in pieces.drop(current + 1)) if (!p.quarters.contentEquals(out.last().second)) out += p.from to p.quarters
+        return out
+    }
+
     private companion object {
         const val QUARTERS = 96
     }

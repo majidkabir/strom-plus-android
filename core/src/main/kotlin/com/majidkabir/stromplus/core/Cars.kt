@@ -63,6 +63,8 @@ data class Car(
     val vin: String? = null,
     /** The start of the last charging time sent to the car. */
     val sentStart: Instant? = null,
+    /** The car's name in evcc, or "loadpoint:N" for a charger without a known car. Plans go to evcc. */
+    val evcc: String? = null,
 ) {
     /** km on a full battery. */
     val range: Double get() = batteryKWh / kWhPer100km * 100
@@ -104,6 +106,10 @@ data class ChargeSession(
     /** Same charge at the cheapest start within 12 hours. */
     val bestStart: Slot,
     val bestCost: Double,
+    /** The car's name in evcc, when evcc recorded this charge. */
+    val vehicle: String? = null,
+    /** True when the kWh come from the charger itself (evcc), not worked out from the meter. */
+    val exact: Boolean = false,
 ) {
     val price: Double get() = if (kWh > 0) cost / kWh else 0.0
     val saving: Double get() = max(0.0, cost - bestCost)
