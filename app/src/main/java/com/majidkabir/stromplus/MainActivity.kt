@@ -44,8 +44,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Launch.read(intent)
         val app = application as StromApp
-        app.store.start(Launch.demo)
-        intent?.data?.let { app.store.tesla.handle(it) }
+        app.store.start(Launch.demo, Launch.smart, Launch.now())
+        intent?.data?.let { if (!app.store.links.handle(it)) app.store.tesla.handle(it) }
         setContent {
             StromTheme { StromPlus(app.store) }
         }
@@ -53,8 +53,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        // Tesla's sign-in comes back here (stromplus://tesla/callback).
-        intent.data?.let { (application as StromApp).store.tesla.handle(it) }
+        // Tesla's sign-in comes back here (stromplus://tesla/callback), Home Assistant's to stromplus://ha-auth.
+        val store = (application as StromApp).store
+        intent.data?.let { if (!store.links.handle(it)) store.tesla.handle(it) }
     }
 
     override fun onRestart() {

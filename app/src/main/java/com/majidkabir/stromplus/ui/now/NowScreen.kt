@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.PowerOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -126,6 +128,7 @@ fun NowScreen(store: Store, go: (Tab) -> Unit) {
             Hero(data, now, slot, parts, scale, end)
             ChartCard(data, Time.slot(Time.startOfDay(now)), end, slot, now)
             PlansCard(store, data, now) { go(Tab.PLAN) }
+            TodayCard(store, data, now, state.isDemo)
             UsageCard(data, state.hasToken, go)
         } else if (state.sync is SyncState.Working) {
             Card {
@@ -377,6 +380,52 @@ private fun PlansCard(store: Store, data: EnergyData, now: Instant, open: () -> 
                 }
                 if (plan.saving >= 0.5) SavingBadge(plan.saving)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = LocalSurfaces.current.muted)
+            }
+        }
+    }
+}
+
+// MARK: Today, from Home Assistant
+
+/** Today so far from your own meter reader (Home Assistant), and what the power you use right now costs. */
+@Composable
+private fun TodayCard(store: Store, data: EnergyData, now: Instant, isDemo: Boolean) {
+    val links by store.links.state.collectAsState()
+    val ha = links.ha ?: return
+    if (isDemo && !store.links.sample) return
+    if (ha.meter == null && ha.power == null) return
+    LaunchedEffect(ha.power) {
+        if (ha.power == null) return@LaunchedEffect
+        while (true) {
+            store.links.refreshPower()
+            delay(30_000)
+        }
+    }
+    val today = ha.today
+    val priceNow = data.price(Time.slot(now))
+    Card(Modifier.section("today")) {
+        CardTitle(stringResource(R.string.today_so_far), stringResource(R.string.today_from_meter), Icons.Rounded.Speed)
+        if (today != null && today.kWh > 0.01) {
+            Row {
+                Stat(Format.kWh(today.kWh), stringResource(R.string.used_kwh))
+                Stat(Format.kr(today.cost), stringResource(R.string.cost_so_far))
+                today.averagePrice?.let { Stat(Format.perKWh(it), stringResource(R.string.average_price)) }
+            }
+            val split = remember(today, data) {
+                val acc = com.majidkabir.stromplus.core.SplitAcc()
+                for ((s, k) in today.perSlot) data.dayLevel(s)?.let { acc.add(it, k) }
+                acc.done()
+            }
+            if (split.totalKWh > 0) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                ShareBar(split)
+                Text(rich(stringResource(R.string.cheap_share_today, Format.percent(split.cheapShare))), style = MaterialTheme.typography.bodySmall, color = LocalSurfaces.current.muted)
+            }
+        }
+        val kW = ha.powerKW
+        if (kW != null && priceNow != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                Text(rich(stringResource(R.string.power_now_cost, "**" + Format.kW(kW) + "**", "**" + Format.kr(kW * priceNow) + "**")), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

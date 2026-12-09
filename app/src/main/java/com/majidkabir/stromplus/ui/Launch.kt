@@ -20,6 +20,8 @@ object Launch {
     var clock: Double? = null; private set
     var hour: Double? = null; private set
     var video = false; private set
+    /** Sample evcc and Home Assistant, for pictures of those features. */
+    var smart = false; private set
 
     fun read(intent: Intent?) {
         val e = intent?.extras ?: return
@@ -30,11 +32,13 @@ object Launch {
         clock = e.getString("clock")?.toDoubleOrNull()
         hour = e.getString("hour")?.toDoubleOrNull()
         video = e.getString("video") == "true"
+        smart = e.getString("smart") == "true"
     }
 
     /** For tests. */
-    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null) {
+    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null, smart: Boolean = false) {
         demo = true
+        this.smart = smart
         this.screen = screen
         this.clock = clock
         this.section = section

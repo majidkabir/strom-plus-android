@@ -108,6 +108,7 @@ jobs:
           for x in app/build/test-results/*/*SmartHome*.xml core/build/test-results/test/*.xml; do
             [ -f "$x" ] || continue
             grep -oE '<failure message="[^"]{0,500}' "$x" | head -5 | while IFS= read -r l; do echo "::error::$(basename $x) ${l}"; done
+            grep -oE '(SmartHomeLiveTest|Evcc|HomeAssistant|SmartHome|Links)\.kt:[0-9]+' "$x" | head -8 | paste -sd' ' | sed 's/^/::error::at /'
           done
           docker logs ha 2>&1 | grep -iE "error|indieauth|redirect" | grep -viE "zeroconf|bluetooth|usb|dhcp|ssdp|cloud" | tail -8 | cut -c1-300 | sed 's/^/::warning::ha: /'
           tail -5 /tmp/evcc/demo.log | cut -c1-300 | sed 's/^/::warning::evcc: /'

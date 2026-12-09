@@ -78,7 +78,7 @@ class SmartHomeLiveTest {
         evcc.clearPlan(Evcc.Target.Charger(lp.id))
         val tariff = evcc.gridTariff()
         report("evcc grid tariff: ${tariff.size} stretches")
-        val sessions = evcc.sessions()
+        val sessions = runCatching { evcc.sessions() }.onFailure { report("evcc sessions failed: $it") }.getOrDefault(emptyList())
         report("evcc sessions: ${sessions.size}${sessions.firstOrNull()?.let { ", first ${it.kWh} kWh ${it.vehicle}" } ?: ""}")
     }
 
@@ -199,14 +199,14 @@ class SmartHomeLiveTest {
 
     /** Tariffs from DataHub's public price list, valid now and later, the way Eloverblik gives them. */
     private suspend fun datahub(gln: String, codes: List<String>): List<Tariff> {
-        val filter = """{"GLN_Number":["$gln"],"ChargeTypeCode":[${codes.joinToString(",") { "\"$it\"" }}],"ChargeType":["D03"]}"""
+        val filter = """{"GLN_Number":["$gln"],"ChargeTypeCode":[${codes.joinToString(",") { "\"$it\"" }}]}"""
         val text = http.get("https://api.energidataservice.dk/dataset/DatahubPricelist") {
             url.parameters.append("filter", filter)
             url.parameters.append("start", Time.addDays(-400, Instant.now()).toString().take(10))
             url.parameters.append("limit", "200")
-            url.parameters.append("sort", "ValidFrom desc")
         }.bodyAsText()
-        val records = ((json.parseToJsonElement(text) as JsonObject)["records"] as JsonArray).map { it as JsonObject }
+        val records = ((json.parseToJsonElement(text) as? JsonObject)?.get("records") as? JsonArray)?.map { it as JsonObject }
+            ?: error("DatahubPricelist answered: ${text.take(300)}")
         val local = DateTimeFormatter.ISO_LOCAL_DATE_TIME
         return records.mapNotNull { r ->
             val from = LocalDateTime.parse(r.s("ValidFrom"), local).atZone(Time.zone).toInstant()

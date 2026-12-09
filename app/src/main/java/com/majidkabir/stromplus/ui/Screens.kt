@@ -32,6 +32,7 @@ fun Screens(store: Store, tab: Tab, onboarding: Boolean, setOnboarding: (Boolean
                 // Screenshots of a car's page open on it.
                 if (t == Tab.PLAN && Launch.demo && Launch.screen == "car") s += Route.Car("demo-car")
                 if (t == Tab.INSIGHTS && Launch.demo && Launch.screen in setOf("battery", "solar")) s += Route.Sub(Launch.screen)
+                if (t == Tab.SETTINGS && Launch.demo && Launch.screen == "smarthome") s += Route.Sub("smarthome")
             }
         }
     }
@@ -47,7 +48,7 @@ fun Screens(store: Store, tab: Tab, onboarding: Boolean, setOnboarding: (Boolean
                     Tab.PLAN -> PlanScreen(store) { stack += Route.Car(it) }
                     Tab.USAGE -> UsageScreen(store)
                     Tab.INSIGHTS -> InsightsScreen(store) { stack += Route.Sub(it) }
-                    Tab.SETTINGS -> SettingsScreen(store, onboarding, setOnboarding)
+                    Tab.SETTINGS -> SettingsScreen(store, onboarding, setOnboarding) { stack += Route.Sub(it) }
                 }
             }
             entry<Route.Car> { r -> CarDetailScreen(store, r.id) { back() } }
@@ -55,6 +56,7 @@ fun Screens(store: Store, tab: Tab, onboarding: Boolean, setOnboarding: (Boolean
                 when (r.page) {
                     "battery" -> BatteryScreen(store) { back() }
                     "solar" -> SolarScreen(store) { back() }
+                    "smarthome" -> com.majidkabir.stromplus.ui.settings.SmartHomeScreen(store) { back() }
                     else -> Unit
                 }
             }

@@ -26,6 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LocalLaundryService
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -115,10 +119,11 @@ fun PlanScreen(store: Store, openCar: (String) -> Unit) {
             editing = Appliance(name = "", icon = "bolt", minutes = 60, kWh = 1.0)
         })
         val shown = appliances.filter { cars.isEmpty() || it.icon != "car" }
-        AppliancesCard(state.data, shown, now) { editing = it }
+        AppliancesCard(store, state.data, shown, now) { editing = it }
     }
+    val links by store.links.state.collectAsState()
     editing?.let { a ->
-        ApplianceEditor(a, isNew = appliances.none { it.id == a.id }, dismiss = { editing = null }) { result ->
+        ApplianceEditor(a, isNew = appliances.none { it.id == a.id }, starters = links.ha?.starters, dismiss = { editing = null }) { result ->
             scope.launch {
                 val list = store.settings.appliances.first()
                 val next = when {
@@ -131,7 +136,7 @@ fun PlanScreen(store: Store, openCar: (String) -> Unit) {
             editing = null
         }
     }
-    if (addingCar) CarEditor(store.garage, null) { addingCar = false }
+    if (addingCar) CarEditor(store.garage, null, links.evcc?.state) { addingCar = false }
 }
 
 @Composable
@@ -144,8 +149,18 @@ private fun SectionHeader(title: String, action: Pair<String, () -> Unit>?) {
 
 /** Every appliance on one shared timeline over the prices, then one compact row each. */
 @Composable
-private fun AppliancesCard(data: EnergyData?, list: List<Appliance>, now: Instant, edit: (Appliance) -> Unit) {
+private fun AppliancesCard(store: Store, data: EnergyData?, list: List<Appliance>, now: Instant, edit: (Appliance) -> Unit) {
     val context = LocalContext.current
+    val links by store.links.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    val failed = stringResource(R.string.auto_start_failed, "%s")
+    fun autoStart(a: Appliance, p: Plan) = scope.launch {
+        try {
+            store.links.autoStart(a, a.label(context), p)
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(context, failed.format(e.message?.take(80).orEmpty()), android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
     val plans = list.map { a -> data?.let { Planner.plan(a, it, now) } }
     val known = plans.filterNotNull()
     val today = known.sumOf { it.saving }
@@ -179,7 +194,11 @@ private fun AppliancesCard(data: EnergyData?, list: List<Appliance>, now: Instan
             Column {
                 list.forEachIndexed { i, a ->
                     if (i > 0) Divider(48)
-                    ApplianceRow(a, plans[i], now, pending[a.id], { edit(a) }, ::remind) { Reminders.cancel(context, a.id) }
+                    val ha = links.ha?.takeIf { a.starter != null }
+                    ApplianceRow(
+                        a, plans[i], now, pending[a.id], { edit(a) }, ::remind, { Reminders.cancel(context, a.id) },
+                        auto = ha?.let { h -> AutoStart(h.autoStarts[a.id], h.started[a.id], { p -> autoStart(a, p) }) { scope.launch { store.links.cancelAutoStart(a) } } },
+                    )
                 }
             }
             if (known.any { it.limited && it.appliance.readyBy == null }) Muted(stringResource(R.string.times_may_move), style = MaterialTheme.typography.bodySmall)
@@ -187,11 +206,17 @@ private fun AppliancesCard(data: EnergyData?, list: List<Appliance>, now: Instan
     }
 }
 
-/** One appliance: when to start, what it saves, and a reminder. Tap to edit. */
+/** Home Assistant starts this appliance: when it is set to, when it last did, and how to set or cancel it. */
+private class AutoStart(val at: Instant?, val started: Instant?, val set: (Plan) -> Unit, val cancel: () -> Unit)
+
+/** One appliance: when to start, what it saves, and a reminder (or Home Assistant's auto-start). Tap to edit. */
 @Composable
-private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Instant?, edit: () -> Unit, remind: (Plan) -> Unit, cancel: () -> Unit) {
+private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Instant?, edit: () -> Unit, remind: (Plan) -> Unit, cancel: () -> Unit, auto: AutoStart? = null) {
     val muted = LocalSurfaces.current.muted
+    val autoOn = auto?.at?.takeIf { it.isAfter(now.minusSeconds(60)) }
     val detail = when {
+        autoOn != null -> stringResource(R.string.auto_start_at, Format.time(autoOn))
+        auto?.started != null && Time.daysBetween(auto.started, now) == 0 -> stringResource(R.string.auto_started, Format.time(auto.started))
         plan == null -> stringResource(R.string.waiting_for_prices)
         plan.startsNow(now) -> Format.duration(a.minutes)
         a.icon == "car" -> stringResource(R.string.set_start_time)
@@ -226,7 +251,18 @@ private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Inst
                 }
             }
         }
-        if (plan != null && !plan.startsNow(now)) {
+        if (auto != null && (autoOn != null || (plan != null && !plan.startsNow(now)))) {
+            // Home Assistant starts it: same round button, a play mark instead of the bell.
+            val on = autoOn != null && plan != null && abs(autoOn.epochSecond - Time.instant(plan.start).epochSecond) < 60
+            val label = if (autoOn != null) stringResource(R.string.auto_start_at, Format.time(autoOn)) else stringResource(R.string.auto_start_button, Format.time(plan!!.start))
+            Box(
+                Modifier.size(36.dp).clip(CircleShape).background(if (autoOn != null) Palette.saving else MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                    .clickable { if (on || plan == null) auto.cancel() else auto.set(plan) }.semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(if (autoOn != null) Icons.Rounded.CheckCircle else Icons.Rounded.PlayArrow, null, tint = if (autoOn != null) Color.White else MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            }
+        } else if (plan != null && !plan.startsNow(now)) {
             val on = reminder?.let { abs(it.epochSecond - Time.instant(plan.start).epochSecond) < 60 } ?: false
             val label = if (on) stringResource(R.string.cancel_reminder) else stringResource(R.string.remind_me_at, Format.time(plan.start))
             Box(
@@ -346,7 +382,7 @@ fun PlanStrip(plan: Plan, data: EnergyData, now: Instant) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ApplianceEditor(start: Appliance, isNew: Boolean, dismiss: () -> Unit, done: (Appliance?) -> Unit) {
+private fun ApplianceEditor(start: Appliance, isNew: Boolean, starters: List<com.majidkabir.stromplus.data.HomeAssistant.Entity>?, dismiss: () -> Unit, done: (Appliance?) -> Unit) {
     var a by remember { mutableStateOf(start) }
     var hasDeadline by remember { mutableStateOf(start.readyBy != null) }
     var deadline by remember { mutableStateOf(start.readyBy ?: (7 * 60)) }
@@ -390,6 +426,23 @@ private fun ApplianceEditor(start: Appliance, isNew: Boolean, dismiss: () -> Uni
                 if (hasDeadline) TimeStepper(stringResource(R.string.time), deadline) { deadline = it }
             }
             Muted(stringResource(R.string.deadline_note), style = MaterialTheme.typography.bodySmall)
+            if (starters != null) {
+                Card(padding = 12.dp) {
+                    var open by remember { mutableStateOf(false) }
+                    val none = stringResource(R.string.auto_start_none)
+                    Box {
+                        Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.auto_start_with), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text(starters.firstOrNull { it.id == a.starter }?.name ?: a.starter ?: none, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        DropdownMenu(open, { open = false }) {
+                            DropdownMenuItem({ Text(none) }, { a = a.copy(starter = null); open = false })
+                            starters.forEach { e -> DropdownMenuItem({ Column { Text(e.name); Muted(e.id, style = MaterialTheme.typography.bodySmall) } }, { a = a.copy(starter = e.id); open = false }) }
+                        }
+                    }
+                }
+                Muted(stringResource(R.string.auto_start_note), style = MaterialTheme.typography.bodySmall)
+            }
             if (!isNew) {
                 TextButton(onClick = { done(null) }, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.delete_appliance), color = MaterialTheme.colorScheme.error)

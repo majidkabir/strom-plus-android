@@ -118,7 +118,7 @@ private fun Action(label: String, icon: ImageVector? = null, color: Color = Mate
 private fun open(context: Context, url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 
 @Composable
-fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -> Unit) {
+fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -> Unit, open: (String) -> Unit = {}) {
     val state by store.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -190,6 +190,10 @@ fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -
                 Divider(16)
                 InfoRow(stringResource(R.string.subscriptions), stringResource(R.string.per_month_kr, Format.kr(setup.gridMonthlyExVat * PriceSetup.VAT)))
             }
+        }
+        // Home Assistant and evcc, for homes that have them
+        Section(stringResource(R.string.smart_home), stringResource(R.string.smart_home_footer)) {
+            SmartHomeRow(store) { open("smarthome") }
         }
         // Data
         Section(stringResource(R.string.data)) {
