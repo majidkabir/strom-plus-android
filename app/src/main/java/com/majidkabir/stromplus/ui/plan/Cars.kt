@@ -270,9 +270,8 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
     if (connecting && car != null) TeslaConnect(store, car.id) { connecting = false }
 }
 
-private fun updated(car: Car, now: Instant): String? = car.batteryUpdated?.let {
-    android.text.format.DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), now.toEpochMilli(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
-}
+@Composable
+private fun updated(car: Car, now: Instant): String? = car.batteryUpdated?.let { Format.ago(it, Instant.now(), stringResource(R.string.just_now)) }
 
 @Composable
 private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?, connect: () -> Unit, refresh: () -> Unit) {

@@ -71,5 +71,10 @@ object Format {
     fun tick(instant: Instant, days: Boolean): String =
         if (days && Time.zoned(instant).hour == 0) weekday(instant) else hh.format(instant)
 
+    /** "5 minutes ago", or `justNow` under a minute. */
+    fun ago(t: Instant, now: Instant, justNow: String): String =
+        if (now.epochSecond - t.epochSecond < 60) justNow
+        else android.text.format.DateUtils.getRelativeTimeSpanString(t.toEpochMilli(), now.toEpochMilli(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString()
+
     fun capitalized(s: String) = s.replaceFirstChar { it.titlecase(locale) }
 }

@@ -10,3 +10,4 @@ reminder_channel = Påmindelser fra Plan
 back = Tilbage
 and = og
 meter_footer = Forbruget kommer fra DataHub via Eloverblik. Token gemmes krypteret på telefonen og sendes kun til Eloverblik.
+just_now = lige nu

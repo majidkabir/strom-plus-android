@@ -553,3 +553,4 @@ send_to_car = Send to the car: charge %@–%@
 sent_to_car = Sent to the car: %@–%@
 waking_car = Waking the car and sending… up to a minute.
 sets_limit = Sets the charge limit to %lld %% and a one-time charging schedule in the car.
+just_now = just now

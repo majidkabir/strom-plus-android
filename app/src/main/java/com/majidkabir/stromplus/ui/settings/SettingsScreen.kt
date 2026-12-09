@@ -194,7 +194,7 @@ fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -
         // Data
         Section(stringResource(R.string.data)) {
             state.lastSync?.let {
-                InfoRow(stringResource(R.string.last_updated), android.text.format.DateUtils.getRelativeTimeSpanString(it.toEpochMilli(), System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString())
+                InfoRow(stringResource(R.string.last_updated), Format.ago(it, Instant.now(), stringResource(R.string.just_now)))
                 Divider(16)
             }
             val d = state.data
