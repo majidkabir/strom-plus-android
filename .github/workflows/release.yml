@@ -5,10 +5,10 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: [RELEASE]
+    paths: [RELEASE, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -58,15 +58,26 @@ jobs:
           export SIGNING_STORE_FILE="$RUNNER_TEMP/upload.jks"
           export VERSION_NAME="$(tr -d '[:space:]' < RELEASE)"
           export VERSION_CODE=$((100 + ${{ github.run_number }}))
-          gradle :app:bundleRelease --stacktrace 2>&1 | tee build.log; status=${PIPESTATUS[0]}
+          gradle :app:bundleRelease :app:assembleRelease --stacktrace 2>&1 | tee build.log; status=${PIPESTATUS[0]}
           rm -f "$RUNNER_TEMP/upload.jks"
           [ $status -eq 0 ] || { awk '/What went wrong/{p=1;n=0} p&&n<12{print;n++}' build.log | head -12 | paste -sd'|' | sed 's/^/::error::/'; exit 1; }
           echo "::notice::Built $VERSION_NAME ($VERSION_CODE)"
           echo "VERSION_NAME=$VERSION_NAME" >> $GITHUB_ENV
+          cp app/build/outputs/apk/release/app-release.apk "strom-plus-$VERSION_NAME.apk"
+          cp app/build/outputs/apk/release/app-release.apk strom-plus.apk
       - uses: actions/upload-artifact@v5
         with:
           name: strom-plus-${{ env.VERSION_NAME }}
           path: app/build/outputs/bundle/release/*.aab
+      - name: GitHub release with the APK (install straight on a phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$VERSION_NAME"
+          gh release view "$tag" >/dev/null 2>&1 && gh release upload "$tag" strom-plus.apk "strom-plus-$VERSION_NAME.apk" --clobber \
+            || gh release create "$tag" strom-plus.apk "strom-plus-$VERSION_NAME.apk" --title "Strøm+ $VERSION_NAME" --target "$GITHUB_SHA" \
+                 --notes "Signed Android app. On the phone: download strom-plus.apk, open it and allow installing from this source."
+          echo "::notice::https://github.com/${{ github.repository }}/releases/latest/download/strom-plus.apk"
       - name: Upload to Google Play (internal testing)
         if: env.HAS_PLAY == 'true'
         uses: r0adkll/upload-google-play@v1
