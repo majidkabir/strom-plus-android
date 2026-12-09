@@ -14,6 +14,7 @@ import com.majidkabir.stromplus.ui.now.Tab
 import com.majidkabir.stromplus.ui.plan.CarDetailScreen
 import com.majidkabir.stromplus.ui.plan.PlanScreen
 import com.majidkabir.stromplus.ui.insights.InsightsScreen
+import com.majidkabir.stromplus.ui.battery.BatteryScreen
 import com.majidkabir.stromplus.ui.usage.UsageScreen
 
 /** Pages opened inside a tab. */
@@ -51,7 +52,12 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
                 }
             }
             entry<Route.Car> { r -> CarDetailScreen(store, r.id) { back() } }
-            entry<Route.Sub> { r -> Page(r.page) { Card { Muted("…") } } }
+            entry<Route.Sub> { r ->
+                when (r.page) {
+                    "battery" -> BatteryScreen(store) { back() }
+                    else -> Page(r.page) { Card { Muted("…") } }
+                }
+            }
         },
     )
 }

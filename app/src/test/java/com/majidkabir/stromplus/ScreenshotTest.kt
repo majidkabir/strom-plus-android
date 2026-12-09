@@ -46,5 +46,6 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carFull() = shot("full-car", "car")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageFull() = shot("full-usage", "usage")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun insightsFull() = shot("full-insights", "insights")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun batteryFull() = shot("full-battery", "battery")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageDayFull() = shot("full-usage-day", "usage-day")
 }
