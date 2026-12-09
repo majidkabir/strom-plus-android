@@ -78,7 +78,7 @@ class ScreenshotTest {
     // Home Assistant and evcc, with sample devices.
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun smartHomeFull() = shot("full-smarthome", "smarthome", smart = true, until = "evcc uses your exact price")
     @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun smartHomeDark() = shot("dark-smarthome", "smarthome", dark = true, smart = true, until = "evcc uses your exact price")
-    @Test @Config(qualifiers = "w411dp-h2400dp-da-xxhdpi") fun smartHomeDanish() = shot("da-smarthome", "smarthome", smart = true, until = "evcc bruger din præcise pris")
+    @Test @Config(qualifiers = "da-w411dp-h2400dp-xxhdpi") fun smartHomeDanish() = shot("da-smarthome", "smarthome", smart = true, until = "evcc bruger din præcise pris")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun nowSmart() = shot("full-now-smart", "now", smart = true, until = "Today so far")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun planSmart() = shot("full-plan-smart", "plan", clock = 18.5, smart = true, until = "Starts by itself")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carSmart() = shot("full-car-smart", "car", smart = true, until = "Sent to evcc")

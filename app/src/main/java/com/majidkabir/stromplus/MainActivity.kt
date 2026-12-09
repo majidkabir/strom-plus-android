@@ -77,7 +77,7 @@ private val tabs = listOf(
 /** Five tabs, like the iOS app. Each keeps its own stack of pages. */
 @Composable
 fun StromPlus(store: Store) {
-    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else if (s == "onboarding") Tab.SETTINGS else null } ?: Tab.NOW) }
+    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else if (s == "onboarding" || s == "smarthome") Tab.SETTINGS else null } ?: Tab.NOW) }
     var onboarding by rememberSaveable { mutableStateOf(Launch.demo && Launch.screen == "onboarding") }
     LaunchedEffect(Unit) {
         // The first time, show how to connect the meter.
