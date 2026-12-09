@@ -36,6 +36,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -47,6 +55,29 @@ import com.majidkabir.stromplus.data.SyncState
 import com.majidkabir.stromplus.ui.Launch
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import kotlinx.coroutines.launch
+
+/** Where each marked card sits on the page, for screenshots that open on a card (`section`). */
+val LocalSections = staticCompositionLocalOf<MutableMap<String, Float>?> { null }
+
+/** Marks a card so `Launch.section` can scroll to it. */
+fun Modifier.section(id: String): Modifier = composed {
+    val map = LocalSections.current
+    if (map == null) this else onGloballyPositioned { map[id] = it.positionInRoot().y }
+}
+
+/** Screenshots: scroll to the card named by `Launch.section` once it has drawn. */
+@Composable
+fun ScrollToSection(scroll: ScrollState, sections: MutableMap<String, Float>) {
+    val target = Launch.section ?: return
+    val top = with(LocalDensity.current) { 56.dp.toPx() }
+    LaunchedEffect(target) {
+        var tries = 0
+        while (sections[target] == null && tries++ < 600) delay(100)
+        delay(400)
+        val y = sections[target] ?: return@LaunchedEffect
+        scroll.scrollTo((scroll.value + y - top).toInt().coerceAtLeast(0))
+    }
+}
 
 /** A screen: large title, cards in a column, pull down to refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +92,9 @@ fun Page(
 ) {
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
-    val body: @Composable () -> Unit = {
+    val sections = remember { mutableMapOf<String, Float>() }
+    ScrollToSection(scroll, sections)
+    val body: @Composable () -> Unit = { CompositionLocalProvider(LocalSections provides sections) {
         Column(
             Modifier.fillMaxSize().background(LocalSurfaces.current.page).verticalScroll(scroll)
                 .windowInsetsPadding(WindowInsets.statusBars),
@@ -78,7 +111,7 @@ fun Page(
                 content()
             }
         }
-    }
+    } }
     if (refresh == null) {
         body()
     } else {

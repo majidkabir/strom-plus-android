@@ -87,6 +87,7 @@ import com.majidkabir.stromplus.ui.battery.BatteryGlyph
 import com.majidkabir.stromplus.ui.battery.SubPage
 import com.majidkabir.stromplus.ui.battery.sizeText
 import com.majidkabir.stromplus.ui.components.Card
+import com.majidkabir.stromplus.ui.components.section
 import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.Divider
 import com.majidkabir.stromplus.ui.components.EmptyNote
@@ -484,7 +485,7 @@ private fun MonthsCard(s: Solar.Study) {
     var picked by remember(rows) { mutableStateOf(rows.lastOrNull()) }
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
-    Card {
+    Card(Modifier.section("months")) {
         CardTitle(stringResource(R.string.month_by_month), stringResource(R.string.solar_months_subtitle))
         Box {
             Canvas(
@@ -542,7 +543,7 @@ private fun BatteryCard(s: Solar.Study, batterySize: Double, kW: Double, roundTr
     val curve = s.batteryCurve
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
-    Card {
+    Card(Modifier.section("battery")) {
         CardTitle(stringResource(R.string.add_home_battery), stringResource(R.string.add_home_battery_subtitle), info = stringResource(R.string.add_home_battery) to stringResource(R.string.explain_solar_battery))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             BatteryGlyph(batterySize / 15, if (batterySize > 0) sizeText(batterySize) else stringResource(R.string.none), Modifier.size(92.dp, 48.dp), Teal)
@@ -615,7 +616,7 @@ private fun DirectionsCard(s: Solar.Study, setup: SolarSetup, focus: Int, pick: 
     val best = s.directions.maxByOrNull { it.gain }
     val az = setup.groups[focus].azimuth
     val mine = s.directions.minByOrNull { abs(angleGap(it.azimuth, az)) }
-    Card {
+    Card(Modifier.section("directions")) {
         CardTitle(
             stringResource(R.string.which_way),
             if (setup.groups.size > 1) stringResource(R.string.which_way_groups, setup.groups[focus].panels, compassName(az))
@@ -720,7 +721,7 @@ private fun DayCard(d: Solar.Day, sun: SunData, setup: SolarSetup, batterySize: 
             hasPanels = true, battery = if (b == null) null else batterySize, latitude = sun.latitude, longitude = sun.longitude,
         )
     }
-    Card {
+    Card(Modifier.section("day")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { CardTitle(stringResource(R.string.a_day_with_panels), Format.capitalized(Format.day(d.day))) }
             FilledTonalIconButton({ go(index - 1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
@@ -801,7 +802,7 @@ private fun SunCurves(made: List<Double>, byGroup: List<List<Double>>, high: Dou
 private fun PaybackCard(s: Solar.Study, price: Double, panelPrice: Double, batteryPrice: Double, batterySize: Double, setPanels: (Double) -> Unit, setBattery: (Double) -> Unit) {
     val perYear = s.perYear
     val years = if (price > 0 && perYear > 1) price / perYear else null
-    Card {
+    Card(Modifier.section("payback")) {
         CardTitle(stringResource(R.string.does_it_pay), stringResource(R.string.does_it_pay_subtitle))
         KrField(stringResource(R.string.panels_installed), panelPrice, setPanels)
         if (batterySize > 0) KrField(stringResource(R.string.battery_installed), batteryPrice, setBattery)

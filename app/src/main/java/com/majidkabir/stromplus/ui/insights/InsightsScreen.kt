@@ -77,6 +77,7 @@ import com.majidkabir.stromplus.core.Time
 import com.majidkabir.stromplus.data.Store
 import com.majidkabir.stromplus.ui.Format
 import com.majidkabir.stromplus.ui.components.Card
+import com.majidkabir.stromplus.ui.components.section
 import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.Divider
 import com.majidkabir.stromplus.ui.components.EmptyNote
@@ -243,7 +244,7 @@ private fun GoalBar(now: Double, goal: Double) {
 @Composable
 private fun MoneyCard(ins: Insights) {
     val top = maxOf(ins.monthPaid, ins.monthEven, 1.0)
-    Card {
+    Card(Modifier.section("tips")) {
         CardTitle(stringResource(R.string.bill_a_month), stringResource(R.string.bill_a_month_subtitle), info = stringResource(R.string.bill_a_month) to stringResource(R.string.explain_money))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BillRow(stringResource(R.string.you_now), ins.monthPaid, top, Color(0xFF8E8E93), true)
@@ -321,7 +322,7 @@ private val dayNames = listOf(R.string.mondays, R.string.tuesdays, R.string.wedn
 
 @Composable
 private fun WeekCard(ins: Insights) {
-    Card {
+    Card(Modifier.section("hours")) {
         CardTitle(stringResource(R.string.when_you_use), stringResource(R.string.when_you_use_subtitle), info = stringResource(R.string.when_you_use) to stringResource(R.string.explain_your_day))
         WeekHeatmap(ins)
         val hot = ins.hotSpot
@@ -377,7 +378,7 @@ private fun LoadsCard(ins: Insights) {
     var all by rememberSaveable { mutableStateOf(false) }
     val movable = ins.events.filter { it.movable && it.saving >= 0.5 }
     val shown = movable.take(if (all) 20 else 3)
-    Card {
+    Card(Modifier.section("loads")) {
         CardTitle(stringResource(R.string.runs_worth_moving), stringResource(R.string.runs_worth_moving_subtitle), info = stringResource(R.string.runs_worth_moving) to stringResource(R.string.explain_big_loads))
         if (shown.isEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -430,7 +431,7 @@ private fun TrendCard(ins: Insights, days: Int) {
     val s = LocalSurfaces.current
     val measurer = rememberTextMeasurer()
     val evenLabel = stringResource(R.string.even_33)
-    Card {
+    Card(Modifier.section("days")) {
         CardTitle(
             stringResource(R.string.day_by_day),
             stringResource(if (days > 30) R.string.weeks_beat_even else R.string.days_beat_even, good, points.size),

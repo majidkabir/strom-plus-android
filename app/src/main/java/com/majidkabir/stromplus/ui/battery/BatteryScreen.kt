@@ -77,6 +77,7 @@ import com.majidkabir.stromplus.data.Store
 import com.majidkabir.stromplus.ui.Format
 import com.majidkabir.stromplus.ui.Launch
 import com.majidkabir.stromplus.ui.components.Card
+import com.majidkabir.stromplus.ui.components.section
 import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.CurveChart
 import com.majidkabir.stromplus.ui.components.EmptyNote
@@ -109,12 +110,17 @@ fun sizeText(size: Double) = Format.number(size, if (size % 1.0 == 0.0) 0 else 1
 /** A page pushed inside a tab: back arrow and a title in the middle. */
 @Composable
 fun SubPage(title: String, back: () -> Unit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    val sections = remember { mutableMapOf<String, Float>() }
+    com.majidkabir.stromplus.ui.components.ScrollToSection(scroll, sections)
+    androidx.compose.runtime.CompositionLocalProvider(com.majidkabir.stromplus.ui.components.LocalSections provides sections) {
     Column(Modifier.background(LocalSurfaces.current.page)) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        Column(Modifier.verticalScroll(scroll).padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+    }
     }
 }
 
@@ -269,7 +275,7 @@ private fun MonthsCard(s: BatteryStudy, kWh: Double) {
     var picked by remember(rows) { mutableStateOf(rows.lastOrNull()) }
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
-    Card {
+    Card(Modifier.section("months")) {
         CardTitle(stringResource(R.string.month_by_month), stringResource(R.string.month_by_month_subtitle))
         Canvas(
             Modifier.fillMaxWidth().height(180.dp).pointerInput(rows) {
@@ -326,7 +332,7 @@ private fun SizeCard(s: BatteryStudy, size: Double, setSize: (Double) -> Unit) {
     val points = listOf(0.0 to 0.0) + Battery.sizes.filter(s::has).map { it to s.perMonth(it) }
     val now = s.perMonth(size)
     val next = Battery.sizes.firstOrNull { it > size + 0.01 && s.has(it) }
-    Card {
+    Card(Modifier.section("size")) {
         CardTitle(stringResource(R.string.which_size), stringResource(R.string.which_size_subtitle), info = stringResource(R.string.which_size) to stringResource(R.string.explain_battery_size))
         CurveChart(points, size, 25.0, Palette.saving, sizeText(size) + ": " + Format.krRound(now), 180.dp, { Format.number(it) + " kWh" }, listOf(0.0, 5.0, 10.0, 15.0, 20.0, 25.0)) {
             val snapped = ((it / 2.5).roundToInt() * 2.5).coerceIn(2.5, 25.0)
@@ -355,7 +361,7 @@ private fun DayCard(d: BatteryDay, size: Double, best: Int?, index: Int, count: 
             hasPanels = false, battery = size,
         )
     }
-    Card {
+    Card(Modifier.section("day")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { CardTitle(stringResource(R.string.a_day_with_battery), Format.capitalized(Format.day(d.day))) }
             DayButton(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_day), index > 0) { go(index - 1) }
@@ -397,7 +403,7 @@ private fun DayButton(icon: androidx.compose.ui.graphics.vector.ImageVector, lab
 private fun PaybackCard(s: BatteryStudy, size: Double, price: Double, setPrice: (Double) -> Unit) {
     val perYear = s.perMonth(size) * 12
     val years = if (price > 0 && perYear > 1) price / perYear else null
-    Card {
+    Card(Modifier.section("payback")) {
         CardTitle(stringResource(R.string.would_it_pay), stringResource(R.string.would_it_pay_subtitle))
         KrField(stringResource(R.string.price_installed), price, setPrice)
         if (price > 0) {

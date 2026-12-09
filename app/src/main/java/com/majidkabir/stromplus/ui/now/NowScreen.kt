@@ -80,6 +80,7 @@ import com.majidkabir.stromplus.ui.chart.Band
 import com.majidkabir.stromplus.ui.chart.PriceChart
 import com.majidkabir.stromplus.ui.chart.pricePoints
 import com.majidkabir.stromplus.ui.components.Card
+import com.majidkabir.stromplus.ui.components.section
 import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.EmptyNote
 import com.majidkabir.stromplus.ui.components.IconTile
@@ -325,7 +326,7 @@ private fun ChartCard(data: EnergyData, from: Slot, to: Slot, nowSlot: Slot, now
     val window = Windows.cheapest(ahead, nowSlot, 4)
     val hasTomorrow = to > from + 96 + 4
     val cheapest = stringResource(R.string.cheapest)
-    Card {
+    Card(Modifier.section("chart")) {
         CardTitle(
             stringResource(if (hasTomorrow) R.string.today_and_tomorrow else R.string.today),
             stringResource(if (hasTomorrow) R.string.full_price_per_kwh else R.string.tomorrow_at_13),
@@ -358,7 +359,7 @@ private fun PlansCard(store: Store, data: EnergyData, now: Instant, open: () -> 
     val today = stringResource(R.string.today_lower)
     val tonight = stringResource(R.string.tonight)
     val tomorrow = stringResource(R.string.tomorrow)
-    Card {
+    Card(Modifier.section("plans")) {
         CardTitle(stringResource(R.string.best_time_to_run), icon = Icons.Rounded.CalendarMonth)
         if (plans.isEmpty()) Muted(stringResource(R.string.add_appliances_hint))
         for (plan in plans) {
