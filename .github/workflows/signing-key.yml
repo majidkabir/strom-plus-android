@@ -27,7 +27,7 @@ jobs:
           if [ -z "$PASS" ]; then echo "::error::Add the repository secret ANDROID_KEY_PASSWORD first."; exit 1; fi
           if [ ${#PASS} -lt 20 ]; then echo "::error::ANDROID_KEY_PASSWORD is too short: use at least 20 characters."; exit 1; fi
           if [ -f signing/upload.p12.enc ]; then echo "::error::signing/upload.p12.enc already exists. Delete it first to make a new key."; exit 1; fi
-          dir=$(mktemp -d)
+          dir=$(mktemp -d); mkdir -p signing
           keytool -genkeypair -keystore "$dir/upload.p12" -storetype PKCS12 -alias upload -keyalg RSA -keysize 4096 \
             -validity 10000 -dname "CN=Majid Ghafouri, O=Strom Plus, C=DK" -storepass:env PASS -keypass:env PASS -noprompt
           openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -in "$dir/upload.p12" -out signing/upload.p12.enc -pass env:PASS
