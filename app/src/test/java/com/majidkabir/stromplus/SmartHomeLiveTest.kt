@@ -58,7 +58,7 @@ class SmartHomeLiveTest {
     }
 
     @Test
-    fun evccDemo() = runBlocking {
+    fun evccDemo(): Unit = runBlocking {
         val url = System.getenv("EVCC_URL")
         assumeTrue(url != null)
         val evcc = Evcc(http, url!!)
@@ -84,7 +84,7 @@ class SmartHomeLiveTest {
 
     /** Strøm+'s formula, run by the real evcc, gives Strøm+'s price for a real grid company, in any time zone. */
     @Test
-    fun evccFormulaGivesStromPlusPrice() = runBlocking {
+    fun evccFormulaGivesStromPlusPrice(): Unit = runBlocking {
         val bin = System.getenv("EVCC_BIN")
         assumeTrue(bin != null)
         val now = Instant.now()
@@ -117,7 +117,7 @@ class SmartHomeLiveTest {
     }
 
     @Test
-    fun homeAssistant() = runBlocking {
+    fun homeAssistant(): Unit = runBlocking {
         val url = System.getenv("HA_URL")
         assumeTrue(url != null)
         val user = System.getenv("HA_USER")!!
