@@ -264,8 +264,8 @@ private fun CompareBar(label: String, value: Double, top: Double, color: Color) 
 }
 
 @Composable
-private fun MonthsCard(s: BatteryStudy, size: Double) {
-    val rows = s.months(size)
+private fun MonthsCard(s: BatteryStudy, kWh: Double) {
+    val rows = s.months(kWh)
     var picked by remember(rows) { mutableStateOf(rows.lastOrNull()) }
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
