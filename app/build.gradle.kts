@@ -57,6 +57,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    // Tesla's vehicle-command library through our Go package (tesla/), built by tesla/build-android.sh.
+    implementation(files("libs/stromtesla.aar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.compose.bom))

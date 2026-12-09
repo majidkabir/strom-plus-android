@@ -40,6 +40,11 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.automirrored.rounded.Send
+import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -229,6 +234,13 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
     val state by store.state.collectAsState()
     val now by rememberNow()
     var editing by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
+    var carMessage by remember { mutableStateOf<String?>(null) }
+    val texts = teslaTexts()
+    val asleep = stringResource(R.string.car_asleep)
+    androidx.compose.runtime.LaunchedEffect(car?.vin) {
+        if (car?.vin != null && !state.isDemo) carMessage = readBattery(store, car, texts, asleep)
+    }
     Column(Modifier.background(LocalSurfaces.current.page)) {
         Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(start = 4.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = back) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) }
@@ -241,9 +253,10 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
                 return@Column
             }
             val data = state.data
-            BatteryCard(car, store.garage, now)
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            BatteryCard(car, store.garage, now, carMessage, { connecting = true }) { scope.launch { carMessage = readBattery(store, car, texts, asleep) } }
             if (data != null) {
-                ChargePlanCard(car, store.garage, data, now)
+                ChargePlanCard(store, car, store.garage, data, now, { connecting = true }) { carMessage = it }
                 var days by rememberSaveable { mutableStateOf(30) }
                 val assignments by store.garage.assignments.collectAsState()
                 val stats = remember(data, days, car, assignments) { CarAnalysis.stats(data, car, days, store.garage::carFor, now) }
@@ -254,6 +267,7 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
         }
     }
     if (editing && car != null) CarEditor(store.garage, car) { editing = false; if (store.garage.cars.value.none { it.id == id }) back() }
+    if (connecting && car != null) TeslaConnect(store, car.id) { connecting = false }
 }
 
 private fun updated(car: Car, now: Instant): String? = car.batteryUpdated?.let {
@@ -261,7 +275,7 @@ private fun updated(car: Car, now: Instant): String? = car.batteryUpdated?.let {
 }
 
 @Composable
-private fun BatteryCard(car: Car, garage: Garage, now: Instant) {
+private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?, connect: () -> Unit, refresh: () -> Unit) {
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CarBadge(car, 60.dp)
@@ -274,15 +288,27 @@ private fun BatteryCard(car: Car, garage: Garage, now: Instant) {
             }
         }
         BatteryBar(car.batteryPercent, car.targetPercent)
-        SliderRow(stringResource(R.string.battery_now), car.batteryPercent, 0.0..100.0, 1.0, "${car.batteryPercent.toInt()} %") {
-            garage.update(car.copy(batteryPercent = it, batteryUpdated = Instant.now()))
+        if (car.vin != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = connect, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Sensors, null, Modifier.size(16.dp), tint = LocalSurfaces.current.muted)
+                    Spacer(Modifier.width(6.dp))
+                    Text(updated(car, now)?.let { stringResource(R.string.from_the_car_ago, it) } ?: stringResource(R.string.from_the_car), color = LocalSurfaces.current.muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                }
+                IconButton(onClick = refresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.read_battery)) }
+            }
+            if (message != null) Text(message, color = Color(0xFFFF9500), style = MaterialTheme.typography.bodySmall)
+        } else {
+            SliderRow(stringResource(R.string.battery_now), car.batteryPercent, 0.0..100.0, 1.0, "${car.batteryPercent.toInt()} %") {
+                garage.update(car.copy(batteryPercent = it, batteryUpdated = Instant.now()))
+            }
+            Muted(updated(car, now)?.let { stringResource(R.string.updated_set_it, it) } ?: stringResource(R.string.set_it_to_car), style = MaterialTheme.typography.bodySmall)
         }
-        Muted(updated(car, now)?.let { stringResource(R.string.updated_set_it, it) } ?: stringResource(R.string.set_it_to_car), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun ChargePlanCard(car: Car, garage: Garage, data: com.majidkabir.stromplus.core.EnergyData, now: Instant) {
+private fun ChargePlanCard(store: Store, car: Car, garage: Garage, data: com.majidkabir.stromplus.core.EnergyData, now: Instant, connect: () -> Unit, message: (String?) -> Unit) {
     val context = LocalContext.current
     val kWh = car.gridKWh(car.batteryPercent, car.targetPercent)
     val plan = if (kWh > 0.05) Planner.plan(car.charge, data, now) else null
@@ -329,12 +355,22 @@ private fun ChargePlanCard(car: Car, garage: Garage, data: com.majidkabir.stromp
             }
         }
         PlanStrip(plan, data, now)
-        Muted(
-            if (car.make == "Tesla") stringResource(R.string.tesla_instructions, Format.time(plan.start), car.targetPercent.toInt())
-            else stringResource(R.string.car_instructions, Format.time(plan.start), car.targetPercent.toInt()),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        if (!plan.startsNow(now)) {
+        val vin = car.vin
+        if (vin != null) {
+            SendButton(store, car, vin, plan, message)
+        } else {
+            Muted(
+                if (car.make == "Tesla") stringResource(R.string.tesla_instructions, Format.time(plan.start), car.targetPercent.toInt())
+                else stringResource(R.string.car_instructions, Format.time(plan.start), car.targetPercent.toInt()),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (car.make == "Tesla") androidx.compose.material3.OutlinedButton(onClick = connect, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Link, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.connect_car_for_you))
+            }
+        }
+        if (vin == null && !plan.startsNow(now)) {
             val on = reminder?.let { abs(it.epochSecond - Time.instant(plan.start).epochSecond) < 60 } ?: false
             if (on) {
                 FilledTonalButton(onClick = { Reminders.cancel(context, car.id) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.filledTonalButtonColors(contentColor = Palette.saving)) {
@@ -353,6 +389,42 @@ private fun ChargePlanCard(car: Car, garage: Garage, data: com.majidkabir.stromp
                 }
             }
         }
+    }
+}
+
+/** Sends the plan to a connected car: charge limit and a one-time charging schedule. */
+@Composable
+private fun SendButton(store: Store, car: Car, vin: String, plan: Plan, message: (String?) -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val texts = teslaTexts()
+    var sending by remember { mutableStateOf(false) }
+    val sent = car.sentStart?.let { abs(it.epochSecond - Time.instant(plan.start).epochSecond) < 60 } ?: false
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Button(
+            onClick = {
+                scope.launch {
+                    sending = true
+                    message(null)
+                    try {
+                        store.tesla.send(vin, Time.instant(plan.start).epochSecond, Time.instant(plan.end).epochSecond, car.targetPercent.toInt(), texts.noKey, texts.again)
+                        store.garage.cars.value.firstOrNull { it.id == car.id }?.let { store.garage.update(it.copy(sentStart = Time.instant(plan.start))) }
+                    } catch (e: Exception) {
+                        message(e.message)
+                    }
+                    sending = false
+                }
+            },
+            enabled = !sending, modifier = Modifier.fillMaxWidth(),
+            colors = if (sent) ButtonDefaults.buttonColors(containerColor = Palette.saving) else ButtonDefaults.buttonColors(),
+        ) {
+            if (sending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else {
+                Icon(if (sent) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(if (sent) R.string.sent_to_car else R.string.send_to_car, Format.time(plan.start), Format.time(plan.end)))
+            }
+        }
+        Muted(if (sending) stringResource(R.string.waking_car) else stringResource(R.string.sets_limit, car.targetPercent.toInt()), style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -5,3 +5,5 @@ local.properties
 *.iml
 .kotlin/
 captures/
+app/libs/*.aar
+app/libs/*.jar

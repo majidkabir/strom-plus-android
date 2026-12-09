@@ -45,9 +45,16 @@ class MainActivity : ComponentActivity() {
         Launch.read(intent)
         val app = application as StromApp
         app.store.start(Launch.demo)
+        intent?.data?.let { app.store.tesla.handle(it) }
         setContent {
             StromTheme { StromPlus(app.store) }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        // Tesla's sign-in comes back here (stromplus://tesla/callback).
+        intent.data?.let { (application as StromApp).store.tesla.handle(it) }
     }
 
     override fun onRestart() {

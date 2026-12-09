@@ -60,6 +60,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
 
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
+    /** The Tesla connection, made and kept on this phone. */
+    val tesla = TeslaLink(context)
     /** Your cars; a sample car with sample data. */
     val garage = Garage(settings, scope, MutableStateFlow(false).also { demo ->
         scope.launch { _state.collect { demo.value = it.isDemo } }
@@ -78,6 +80,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     fun start(demoArgs: Boolean) {
         screenshots = demoArgs
         scope.launch(Dispatchers.Default) {
+            tesla.load()
             if (demoArgs || settings.demo()) loadDemo() else loadSaved()
             if (!_state.value.isDemo) sync()
         }
