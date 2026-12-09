@@ -28,10 +28,10 @@ class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     /** `until`: a text that shows once the page has finished its work in the background. */
-    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null) {
-        Launch.set(screen = screen, clock = clock)
+    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null, smart: Boolean = false, sheet: String? = null) {
+        Launch.set(screen = screen, clock = clock, smart = smart, sheet = sheet)
         val app = ApplicationProvider.getApplicationContext<StromApp>()
-        app.store.start(true)
+        app.store.start(true, smart, Launch.now())
         runBlocking { withTimeout(60_000) { app.store.state.first { it.data != null } } }
         compose.setContent { StromTheme(dark = dark) { StromPlus(app.store) } }
         compose.waitForIdle()
@@ -74,4 +74,15 @@ class ScreenshotTest {
         java.io.FileOutputStream("build/outputs/roborazzi/widget-sample.png").use { sample.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageDayFull() = shot("full-usage-day", "usage-day")
+
+    // Home Assistant and evcc, with sample devices.
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun smartHomeFull() = shot("full-smarthome", "smarthome", smart = true, until = "evcc uses your exact price")
+    @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun smartHomeDark() = shot("dark-smarthome", "smarthome", dark = true, smart = true, until = "evcc uses your exact price")
+    @Test @Config(qualifiers = "da-w411dp-h2400dp-xxhdpi") fun smartHomeDanish() = shot("da-smarthome", "smarthome", smart = true, until = "evcc bruger din præcise pris")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun nowSmart() = shot("full-now-smart", "now", smart = true, until = "Today so far")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun planSmart() = shot("full-plan-smart", "plan", clock = 18.5, smart = true, until = "Starts by itself")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun carSmart() = shot("full-car-smart", "car", smart = true, until = "Sent to evcc")
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsSmart() = shot("full-settings-smart", "settings", smart = true)
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun smartHomeEmpty() = shot("full-smarthome-empty", "smarthome")
+    @Test fun smartHomePrices() = shot("smarthome-prices", "smarthome", smart = true, sheet = "prices", until = "Copy the formula")
 }

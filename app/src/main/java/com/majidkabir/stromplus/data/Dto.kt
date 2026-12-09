@@ -54,12 +54,12 @@ data class MeterDto(
 @Serializable
 data class ApplianceDto(
     val id: String, val name: String, val icon: String, val minutes: Int, val kWh: Double, val readyBy: Int? = null,
-    val runsPerWeek: Int = 3, val preset: String? = null,
+    val runsPerWeek: Int = 3, val preset: String? = null, val starter: String? = null,
 ) {
-    fun core() = Appliance(id, name, icon, minutes, kWh, readyBy, runsPerWeek, preset)
+    fun core() = Appliance(id, name, icon, minutes, kWh, readyBy, runsPerWeek, preset, starter)
 
     companion object {
-        fun of(a: Appliance) = ApplianceDto(a.id, a.name, a.icon, a.minutes, a.kWh, a.readyBy, a.runsPerWeek, a.preset)
+        fun of(a: Appliance) = ApplianceDto(a.id, a.name, a.icon, a.minutes, a.kWh, a.readyBy, a.runsPerWeek, a.preset, a.starter)
     }
 }
 
@@ -68,17 +68,17 @@ data class CarDto(
     val id: String, val name: String, val make: String, val model: String, val batteryKWh: Double, val kWhPer100km: Double,
     val chargeKW: Double, val chargingEfficiency: Double = 0.9, val colorIndex: Int = 0, val batteryPercent: Double = 50.0,
     val batteryUpdated: Long? = null, val targetPercent: Double = 80.0, val readyBy: Int = 420, val vin: String? = null,
-    val sentStart: Long? = null,
+    val sentStart: Long? = null, val evcc: String? = null,
 ) {
     fun core() = Car(
         id, name, make, model, batteryKWh, kWhPer100km, chargeKW, chargingEfficiency, colorIndex, batteryPercent,
-        batteryUpdated?.let { Instant.ofEpochSecond(it) }, targetPercent, readyBy, vin, sentStart?.let { Instant.ofEpochSecond(it) },
+        batteryUpdated?.let { Instant.ofEpochSecond(it) }, targetPercent, readyBy, vin, sentStart?.let { Instant.ofEpochSecond(it) }, evcc,
     )
 
     companion object {
         fun of(c: Car) = CarDto(
             c.id, c.name, c.make, c.model, c.batteryKWh, c.kWhPer100km, c.chargeKW, c.chargingEfficiency, c.colorIndex,
-            c.batteryPercent, c.batteryUpdated?.epochSecond, c.targetPercent, c.readyBy, c.vin, c.sentStart?.epochSecond,
+            c.batteryPercent, c.batteryUpdated?.epochSecond, c.targetPercent, c.readyBy, c.vin, c.sentStart?.epochSecond, c.evcc,
         )
     }
 }

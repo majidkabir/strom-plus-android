@@ -133,9 +133,10 @@ private fun clock(minutes: Int) = "%02d:%02d".format(minutes / 60, minutes % 60)
 @Composable
 fun CarsSection(store: Store, cars: List<Car>, now: Instant, open: (String) -> Unit, add: () -> Unit) {
     val data = store.state.collectAsState().value.data
+    val evccOn = store.links.state.collectAsState().value.evcc != null
     for (car in cars) {
         Box(Modifier.clip(RoundedCornerShape(20.dp)).clickable { open(car.id) }) {
-            CarCard(car, data?.let { Planner.plan(car.charge, it, now) }, now)
+            CarCard(car, data?.let { Planner.plan(car.charge, it, now) }, now, car.evcc != null && evccOn)
         }
     }
     if (cars.isEmpty()) {
@@ -159,7 +160,7 @@ fun CarsSection(store: Store, cars: List<Car>, now: Instant, open: (String) -> U
 }
 
 @Composable
-private fun CarCard(car: Car, plan: Plan?, now: Instant) {
+private fun CarCard(car: Car, plan: Plan?, now: Instant, evcc: Boolean = false) {
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CarBadge(car, 52.dp)
@@ -174,11 +175,15 @@ private fun CarCard(car: Car, plan: Plan?, now: Instant) {
         }
         if (plan != null) {
             Divider()
-            Row(verticalAlignment = Alignment.Bottom) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column(Modifier.weight(1f)) {
                     Muted(stringResource(R.string.to_percent_by, car.targetPercent.toInt(), clock(car.readyBy)).uppercase(Format.locale), style = MaterialTheme.typography.labelMedium)
                     Text(
-                        if (plan.startsNow(now)) stringResource(R.string.charge_now) else stringResource(R.string.plug_in_start, Format.time(plan.start)),
+                        when {
+                            plan.startsNow(now) -> stringResource(R.string.charge_now)
+                            evcc -> stringResource(R.string.plug_in_evcc_start, Format.time(plan.start))
+                            else -> stringResource(R.string.plug_in_start, Format.time(plan.start))
+                        },
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     )
                 }
@@ -254,19 +259,29 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
             }
             val data = state.data
             val scope = androidx.compose.runtime.rememberCoroutineScope()
-            BatteryCard(car, store.garage, now, carMessage, { connecting = true }) { scope.launch { carMessage = readBattery(store, car, texts, asleep) } }
+            val evccSoc = store.links.state.collectAsState().value.evcc?.state?.let { s ->
+                (com.majidkabir.stromplus.data.Evcc.Target.of(car.evcc) as? com.majidkabir.stromplus.data.Evcc.Target.Car)?.let { t -> s.loadpoints.firstOrNull { it.vehicleName == t.name }?.vehicleSoc?.takeIf { v -> v > 0 } }
+            }
+            BatteryCard(car, store.garage, now, carMessage, evccSoc != null, { connecting = true }) { scope.launch { carMessage = readBattery(store, car, texts, asleep) } }
             if (data != null) {
                 ChargePlanCard(store, car, store.garage, data, now, { connecting = true }) { carMessage = it }
                 var days by rememberSaveable { mutableStateOf(30) }
                 val assignments by store.garage.assignments.collectAsState()
-                val stats = remember(data, days, car, assignments) { CarAnalysis.stats(data, car, days, store.garage::carFor, now) }
+                val links by store.links.state.collectAsState()
+                val evccSessions = links.evcc?.sessions.orEmpty()
+                val exact = remember(data, evccSessions) { evccSessions.mapNotNull { com.majidkabir.stromplus.core.EvccCharges.session(data, it) } }
+                val carFor = { s: ChargeSession ->
+                    if (s.exact) cars.firstOrNull { c -> c.evcc != null && (c.evcc == s.vehicle || (s.vehicle == null && c.evcc!!.startsWith("loadpoint:"))) }?.id ?: store.garage.carFor(s)
+                    else store.garage.carFor(s)
+                }
+                val stats = remember(data, days, car, assignments, exact) { CarAnalysis.stats(data, car, days, carFor, now, exact) }
                 CostCard(car, store.garage, stats, days, state.hasToken) { days = it }
                 if (stats.sessions.isNotEmpty()) SessionsCard(car, store.garage, cars, stats.sessions)
                 SpecsCard(car, data.price(Time.slot(now)) ?: 0.0)
             }
         }
     }
-    if (editing && car != null) CarEditor(store.garage, car) { editing = false; if (store.garage.cars.value.none { it.id == id }) back() }
+    if (editing && car != null) CarEditor(store.garage, car, store.links.state.collectAsState().value.evcc?.state) { editing = false; if (store.garage.cars.value.none { it.id == id }) back() }
     if (connecting && car != null) TeslaConnect(store, car.id) { connecting = false }
 }
 
@@ -274,7 +289,7 @@ fun CarDetailScreen(store: Store, id: String, back: () -> Unit) {
 private fun updated(car: Car, now: Instant): String? = car.batteryUpdated?.let { Format.ago(it, Instant.now(), stringResource(R.string.just_now)) }
 
 @Composable
-private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?, connect: () -> Unit, refresh: () -> Unit) {
+private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?, fromEvcc: Boolean, connect: () -> Unit, refresh: () -> Unit) {
     Card {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             CarBadge(car, 60.dp)
@@ -287,7 +302,12 @@ private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?
             }
         }
         BatteryBar(car.batteryPercent, car.targetPercent)
-        if (car.vin != null) {
+        if (fromEvcc) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.EvStation, null, Modifier.size(16.dp), tint = LocalSurfaces.current.muted)
+                Muted(updated(car, now)?.let { stringResource(R.string.from_evcc_ago, it) } ?: stringResource(R.string.from_evcc), style = MaterialTheme.typography.bodySmall)
+            }
+        } else if (car.vin != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = connect, modifier = Modifier.weight(1f)) {
                     Icon(Icons.Rounded.Sensors, null, Modifier.size(16.dp), tint = LocalSurfaces.current.muted)
@@ -355,6 +375,11 @@ private fun ChargePlanCard(store: Store, car: Car, garage: Garage, data: com.maj
         }
         PlanStrip(plan, data, now)
         val vin = car.vin
+        val evccOn = car.evcc != null && store.links.state.collectAsState().value.evcc != null
+        if (evccOn) {
+            EvccSend(store, car, plan, data, now)
+            return@Card
+        }
         if (vin != null) {
             SendButton(store, car, vin, plan, message)
         } else {
@@ -388,6 +413,69 @@ private fun ChargePlanCard(store: Store, car: Car, garage: Garage, data: com.maj
                 }
             }
         }
+    }
+}
+
+/**
+ * Sends the goal to evcc (charge to the target by the ready time). evcc picks the quarters with the price it has;
+ * Strøm+ reads its plan back and prices it, so a plan made with the wrong price shows.
+ */
+@Composable
+private fun EvccSend(store: Store, car: Car, plan: Plan, data: com.majidkabir.stromplus.core.EnergyData, now: Instant) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val links by store.links.state.collectAsState()
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var evccPlan by remember { mutableStateOf<com.majidkabir.stromplus.core.EvccPlan?>(null) }
+    val deadline = com.majidkabir.stromplus.core.Planner.deadline(car.readyBy, car.charge.minutes, now)
+    val sent = car.sentStart?.let { abs(it.epochSecond - deadline.epochSecond) < 60 } ?: false
+    androidx.compose.runtime.LaunchedEffect(sent, car.id) { if (sent) evccPlan = runCatching { store.links.planFor(car, data, now) }.getOrNull() }
+    val target = car.targetPercent.toInt()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Button(
+            onClick = {
+                scope.launch {
+                    sending = true
+                    error = null
+                    try {
+                        store.links.send(car, deadline)
+                        store.garage.cars.value.firstOrNull { it.id == car.id }?.let { store.garage.update(it.copy(sentStart = deadline)) }
+                        evccPlan = runCatching { store.links.planFor(car, data, now) }.getOrNull()
+                    } catch (e: Exception) {
+                        error = e.message
+                    }
+                    sending = false
+                }
+            },
+            enabled = !sending, modifier = Modifier.fillMaxWidth(),
+            colors = if (sent) ButtonDefaults.buttonColors(containerColor = Palette.saving) else ButtonDefaults.buttonColors(),
+        ) {
+            if (sending) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else {
+                Icon(if (sent) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(if (sent) R.string.sent_to_evcc else R.string.send_to_evcc, target, Format.time(deadline)))
+            }
+        }
+        val p = evccPlan
+        val cost = p?.cost(car.charge.kWh, car.chargeKW, data::price)
+        if (p != null && p.start != null && p.end != null && cost != null) {
+            Muted(stringResource(R.string.evcc_plan, Format.time(p.start!!), Format.time(p.end!!), Format.kr(cost)), style = MaterialTheme.typography.bodySmall)
+            if (cost - plan.cost >= 0.5) Text(stringResource(R.string.evcc_plan_dearer, Format.kr(cost - plan.cost)), color = Color(0xFFE08600), style = MaterialTheme.typography.bodySmall)
+        } else {
+            Muted(stringResource(R.string.evcc_send_note), style = MaterialTheme.typography.bodySmall)
+        }
+        val mode = links.evcc?.state?.loadpoints?.let { lps ->
+            when (val t = com.majidkabir.stromplus.data.Evcc.Target.of(car.evcc)) {
+                is com.majidkabir.stromplus.data.Evcc.Target.Car -> lps.firstOrNull { it.vehicleName == t.name } ?: lps.singleOrNull()
+                is com.majidkabir.stromplus.data.Evcc.Target.Charger -> lps.firstOrNull { it.id == t.loadpoint }
+                null -> null
+            }
+        }?.mode
+        if (mode == "now" || mode == "off") {
+            Text(stringResource(R.string.evcc_mode_note, stringResource(if (mode == "now") R.string.evcc_mode_now else R.string.evcc_mode_off)), color = Color(0xFFE08600), style = MaterialTheme.typography.bodySmall)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
@@ -493,7 +581,13 @@ private fun SessionRow(x: ChargeSession, car: Car, cars: List<Car>, garage: Gara
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(Format.shortDay(Time.instant(x.start)) + " · " + Format.span(x.start, x.end), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(Format.shortDay(Time.instant(x.start)) + " · " + Format.span(x.start, x.end), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    if (x.exact) {
+                        val measured = stringResource(R.string.exact_charge)
+                        Icon(Icons.Rounded.EvStation, measured, Modifier.size(14.dp).semantics { contentDescription = measured }, tint = LocalSurfaces.current.muted)
+                    }
+                }
                 Muted("${Format.kWh(x.kWh)} · ${Format.perKWh(x.price)} · +${car.km(x.kWh).toInt()} km", style = MaterialTheme.typography.bodySmall)
                 if (x.saving >= maxOf(2.0, x.cost * 0.05)) {
                     Text(stringResource(R.string.from_would_have_been, Format.time(x.bestStart), Format.kr(x.bestCost)), style = MaterialTheme.typography.bodySmall, color = Level.NORMAL.color)
@@ -536,7 +630,7 @@ private fun SpecsCard(car: Car, priceNow: Double) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CarEditor(garage: Garage, car: Car?, close: () -> Unit) {
+fun CarEditor(garage: Garage, car: Car?, evcc: com.majidkabir.stromplus.data.Evcc.State? = null, close: () -> Unit) {
     val cars by garage.cars.collectAsState()
     var draft by remember { mutableStateOf(car ?: Car.from(EVModel.catalog[0]).copy(colorIndex = cars.size % carColors.size)) }
     var modelId by remember { mutableStateOf(car?.let { c -> EVModel.catalog.firstOrNull { it.make == c.make && it.model == c.model }?.id ?: "custom" } ?: EVModel.catalog[0].id) }
@@ -583,6 +677,26 @@ fun CarEditor(garage: Garage, car: Car?, close: () -> Unit) {
             if (modelId == "custom") {
                 OutlinedTextField(draft.make, { draft = draft.copy(make = it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.make)) }, singleLine = true)
                 OutlinedTextField(draft.model, { draft = draft.copy(model = it) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.model)) }, singleLine = true)
+            }
+            if (evcc != null) {
+                var open by remember { mutableStateOf(false) }
+                val none = stringResource(R.string.evcc_link_none)
+                val charger = stringResource(R.string.charger)
+                val anyCar = stringResource(R.string.evcc_charger_any, "%s")
+                val options = listOf(null to none) +
+                    evcc.vehicles.map { it.name to it.title } +
+                    evcc.loadpoints.map { "loadpoint:${it.id}" to anyCar.format(it.title.ifEmpty { charger }) }
+                Box {
+                    OutlinedTextField(
+                        options.firstOrNull { it.first == draft.evcc }?.second ?: draft.evcc ?: none, {}, Modifier.fillMaxWidth(), readOnly = true,
+                        label = { Text(stringResource(R.string.evcc_link)) },
+                        trailingIcon = { IconButton(onClick = { open = true }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) } },
+                    )
+                    Box(Modifier.matchParentSize().clickable { open = true })
+                    DropdownMenu(open, { open = false }) {
+                        options.forEach { (key, label) -> DropdownMenuItem({ Text(label) }, { draft = draft.copy(evcc = key); open = false }) }
+                    }
+                }
             }
             Card(padding = 12.dp) {
                 NumberStepper(stringResource(R.string.usable_battery), draft.batteryKWh, 10.0..200.0, 0.5, { Format.number(it, 1) + " kWh" }) { draft = draft.copy(batteryKWh = it) }

@@ -89,3 +89,8 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.coroutines.test)
 }
+
+// Name each test as it starts, so a test that never ends can be found in the log.
+tasks.withType<Test>().configureEach {
+    testLogging { events("started", "failed") }
+}

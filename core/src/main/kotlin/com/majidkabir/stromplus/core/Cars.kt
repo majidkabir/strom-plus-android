@@ -63,6 +63,8 @@ data class Car(
     val vin: String? = null,
     /** The start of the last charging time sent to the car. */
     val sentStart: Instant? = null,
+    /** The car's name in evcc, or "loadpoint:N" for a charger without a known car. Plans go to evcc. */
+    val evcc: String? = null,
 ) {
     /** km on a full battery. */
     val range: Double get() = batteryKWh / kWhPer100km * 100
@@ -104,6 +106,10 @@ data class ChargeSession(
     /** Same charge at the cheapest start within 12 hours. */
     val bestStart: Slot,
     val bestCost: Double,
+    /** The car's name in evcc, when evcc recorded this charge. */
+    val vehicle: String? = null,
+    /** True when the kWh come from the charger itself (evcc), not worked out from the meter. */
+    val exact: Boolean = false,
 ) {
     val price: Double get() = if (kWh > 0) cost / kWh else 0.0
     val saving: Double get() = max(0.0, cost - bestCost)
@@ -151,10 +157,14 @@ object CarAnalysis {
     }
 
     /** `carFor` picks the car a charge belongs to (assigned, else the first car). */
-    fun stats(data: EnergyData, car: Car, days: Int, carFor: (ChargeSession) -> String?, now: Instant = Instant.now()): CarStats {
-        val end = data.latestUsageDay?.let { Time.addDays(1, it) } ?: Time.startOfDay(now)
+    /** `exact` are charges a charger recorded (evcc); they replace what the meter shows at the same time. */
+    fun stats(data: EnergyData, car: Car, days: Int, carFor: (ChargeSession) -> String?, now: Instant = Instant.now(), exact: List<ChargeSession> = emptyList()): CarStats {
+        val meterEnd = data.latestUsageDay?.let { Time.addDays(1, it) } ?: Time.startOfDay(now)
+        // The charger knows today's charges before the meter data arrives.
+        val end = if (exact.isEmpty()) meterEnd else maxOf(meterEnd, now)
         val start = Time.addDays(-days, end)
-        val sessions = chargeSessions(data, start, end).filter { carFor(it) == car.id }.sortedByDescending { it.start }
+        val inRange = exact.filter { it.start >= Time.slot(start) && it.start < Time.slot(end) }
+        val sessions = EvccCharges.merge(chargeSessions(data, start, meterEnd), inRange).filter { carFor(it) == car.id }.sortedByDescending { it.start }
         val kWh = sessions.sumOf { it.kWh }
         return CarStats(sessions, kWh, sessions.sumOf { it.cost }, sessions.sumOf { it.bestCost }, car.km(kWh))
     }

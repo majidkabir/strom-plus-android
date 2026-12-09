@@ -44,8 +44,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Launch.read(intent)
         val app = application as StromApp
-        app.store.start(Launch.demo)
-        intent?.data?.let { app.store.tesla.handle(it) }
+        app.store.start(Launch.demo, Launch.smart, Launch.now())
+        intent?.data?.let { if (!app.store.links.handle(it)) app.store.tesla.handle(it) }
         setContent {
             StromTheme { StromPlus(app.store) }
         }
@@ -53,8 +53,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        // Tesla's sign-in comes back here (stromplus://tesla/callback).
-        intent.data?.let { (application as StromApp).store.tesla.handle(it) }
+        // Tesla's sign-in comes back here (stromplus://tesla/callback), Home Assistant's to stromplus://ha-auth.
+        val store = (application as StromApp).store
+        intent.data?.let { if (!store.links.handle(it)) store.tesla.handle(it) }
     }
 
     override fun onRestart() {
@@ -76,7 +77,7 @@ private val tabs = listOf(
 /** Five tabs, like the iOS app. Each keeps its own stack of pages. */
 @Composable
 fun StromPlus(store: Store) {
-    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else if (s == "onboarding") Tab.SETTINGS else null } ?: Tab.NOW) }
+    var tab by rememberSaveable { mutableStateOf(Launch.screen.let { s -> Tab.entries.firstOrNull { it.name.equals(s, true) } ?: if (s == "car") Tab.PLAN else if (s.startsWith("usage")) Tab.USAGE else if (s == "battery" || s == "solar") Tab.INSIGHTS else if (s == "onboarding" || s == "smarthome") Tab.SETTINGS else null } ?: Tab.NOW) }
     var onboarding by rememberSaveable { mutableStateOf(Launch.demo && Launch.screen == "onboarding") }
     LaunchedEffect(Unit) {
         // The first time, show how to connect the meter.

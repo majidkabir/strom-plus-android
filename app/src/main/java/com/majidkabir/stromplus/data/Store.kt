@@ -62,6 +62,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     val state: StateFlow<AppState> = _state.asStateFlow()
     /** The Tesla connection, made and kept on this phone. */
     val tesla = TeslaLink(context)
+    /** evcc and Home Assistant on your own network, if you connect them. */
+    val links = LinkStore(context, scope)
     /** Your cars; a sample car with sample data. */
     val garage = Garage(settings, scope, MutableStateFlow(false).also { demo ->
         scope.launch { _state.collect { demo.value = it.isDemo } }
@@ -77,11 +79,19 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     var screenshots = false
         private set
 
-    fun start(demoArgs: Boolean) {
+    fun start(demoArgs: Boolean, sampleLinks: Boolean = false, sampleNow: Instant = Instant.now()) {
         screenshots = demoArgs
         scope.launch(Dispatchers.Default) {
             tesla.load()
+            links.load()
             if (demoArgs || settings.demo()) loadDemo() else loadSaved()
+            if (sampleLinks) {
+                // Pictures of the Home Assistant and evcc features: a linked car, a dishwasher Home Assistant starts.
+                links.startSample(_state.value.data, sampleNow)
+                val car = com.majidkabir.stromplus.core.Car.demo(sampleNow).copy(evcc = "model_y")
+                garage.sample(car.copy(sentStart = com.majidkabir.stromplus.core.Planner.deadline(car.readyBy, car.charge.minutes, sampleNow)))
+                settings.saveAppliances(com.majidkabir.stromplus.core.Appliance.presets.map { if (it.id == "dishwasher") it.copy(starter = "switch.dishwasher") else it })
+            }
             if (!_state.value.isDemo) sync()
         }
     }
@@ -207,6 +217,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
                     _state.update { it.copy(sync = SyncState.Failed(SyncState.Reason.OFFLINE, e.message.orEmpty())) }
                 }
                 Widgets.update(context, setup, spot)
+                runCatching { links.refresh(_state.value.data, garage) }
             }
         } finally {
             syncing.unlock()
