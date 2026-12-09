@@ -75,8 +75,8 @@ cheap_share_and_fixed = **%@** of it at cheap hours · bill includes %@ fixed fe
 see_own_usage = See your own usage
 connect_eloverblik_hint = Connect Eloverblik in Settings to see what you use and what it costs, every 15 minutes.
 open_settings = Open Settings
-widget_price_name = Price now
-widget_price_description = The price of a kWh now, coloured by the coming day.
+widget_price_name = Electricity price
+widget_price_description = The full price right now, and the cheapest time to use power.
 # Plan
 cars = Cars
 add_car = Add car
@@ -501,3 +501,8 @@ token = Token
 paste = Paste
 connect = Connect
 without_token = Without a token you still get live prices and the planner.
+# Widget
+widget_wait_until = Wait until %@
+widget_stays_dear = Stays dear for now
+widget_good_now = Good time now
+widget_cheaper_then = %@ cheaper then

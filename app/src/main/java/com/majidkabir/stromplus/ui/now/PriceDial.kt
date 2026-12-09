@@ -154,15 +154,23 @@ fun PriceDialFace(
     val measurer = rememberTextMeasurer()
     Box(modifier.aspectRatio(1f)) {
         Canvas(Modifier.matchParentSize()) {
-            val g = DialGeometry(size, compact)
-            val k = size.minDimension / 340f
-            if (highlight != null && !monochrome) wedge(g, highlight, compact, k, dark)
-            track(g, now, compact, monochrome, plain, k, dark, ink, measurer)
-            rays(g, bars, now, compact, monochrome, plain, selected, progress, k, ink, muted)
-            if (!compact) labels(g, now, highlight, monochrome, k, muted, measurer)
-            if (!plain && (!compact || monochrome)) hand(g, selected?.position ?: DialMath.hour(now), compact, monochrome, k, ink, card)
+            drawPriceDial(bars, now, highlight, compact, monochrome, plain, selected, progress, dark, ink, muted, card, measurer)
         }
     }
+}
+
+/** The whole face, for a Canvas or a bitmap (widgets). */
+fun DrawScope.drawPriceDial(
+    bars: List<DialBar>, now: Instant, highlight: Pair<Instant, Instant>?, compact: Boolean, monochrome: Boolean, plain: Boolean,
+    selected: DialBar?, progress: Float, dark: Boolean, ink: Color, muted: Color, card: Color, measurer: TextMeasurer,
+) {
+    val g = DialGeometry(size, compact)
+    val k = size.minDimension / 340f
+    if (highlight != null && !monochrome) wedge(g, highlight, compact, k, dark)
+    track(g, now, compact, monochrome, plain, k, dark, ink, measurer)
+    rays(g, bars, now, compact, monochrome, plain, selected, progress, k, ink, muted)
+    if (!compact) labels(g, now, highlight, monochrome, k, muted, measurer)
+    if (!plain && (!compact || monochrome)) hand(g, selected?.position ?: DialMath.hour(now), compact, monochrome, k, ink, card)
 }
 
 private fun DrawScope.wedge(g: DialGeometry, h: Pair<Instant, Instant>, compact: Boolean, k: Float, dark: Boolean) {

@@ -77,8 +77,8 @@
     <string name="see_own_usage">Se dit eget forbrug</string>
     <string name="connect_eloverblik_hint">Forbind Eloverblik i Indstillinger for at se, hvad du bruger, og hvad det koster, hvert kvarter.</string>
     <string name="open_settings">Åbn Indstillinger</string>
-    <string name="widget_price_name">Pris nu</string>
-    <string name="widget_price_description">Prisen på en kWh lige nu, farvet efter det kommende døgn.</string>
+    <string name="widget_price_name">Elpris</string>
+    <string name="widget_price_description">Den fulde pris lige nu og det billigste tidspunkt at bruge strøm.</string>
     <string name="cars">Biler</string>
     <string name="add_car">Tilføj bil</string>
     <string name="appliances">Apparater</string>
@@ -495,6 +495,10 @@
     <string name="paste">Indsæt</string>
     <string name="connect">Forbind</string>
     <string name="without_token">Uden token får du stadig aktuelle priser og planlæggeren.</string>
+    <string name="widget_wait_until">Vent til %s</string>
+    <string name="widget_stays_dear">Forbliver dyrt indtil videre</string>
+    <string name="widget_good_now">Godt tidspunkt nu</string>
+    <string name="widget_cheaper_then">%s billigere da</string>
     <string name="explain_price_now" formatted="false">Hvad 1 kWh koster dig i dette kvarter, alt inklusive: selve strømmen (spotpris), nettariffer, elafgift, dit elselskabs tillæg og 25 % moms.\n\n1 kWh svarer cirka til én kørsel med opvaskemaskinen eller 6 km i en elbil.\n\n\"Billig\", \"Normal\" og \"Dyr\" sammenligner prisen med alle kendte priser fra nu til i morgen aften: den billigste tredjedel er grøn, den dyreste tredjedel er rød.</string>
     <string name="explain_price_clock">Ringen er et 24-timers ur over det kommende døgn: middag øverst og midnat nederst, som solens gang. Hver stråle er et kvarter. Dens længde er prisen for en kWh på det tidspunkt, målt fra nul: dobbelt pris, dobbelt stråle.\n\nViseren peger på nu. Den gule bue er dagslys, og den blå bue er nat. Den grønne kile markerer den billigste time de næste 8 timer. Korte grå streger er timer, hvor priserne ikke er offentliggjort endnu.\n\nTryk på en stråle, eller hold og træk rundt i ringen, for at se prisen på et andet tidspunkt.</string>
     <string name="explain_price_chart">Hver søjle er den fulde pris for 1 kWh i en time (eller et kvarter). Grønne søjler er den billigste tredjedel, røde den dyreste tredjedel.\n\nDen stiplede linje er nu. Det grønne bånd er den billigste time de næste 8 timer, samme tidspunkt som rådet øverst peger på.\n\nMorgendagens priser offentliggøres omkring kl. 13 hver dag.</string>

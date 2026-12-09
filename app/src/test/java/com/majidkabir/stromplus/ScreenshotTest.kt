@@ -53,5 +53,22 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h4000dp-xxhdpi") fun solarFull() = shot("full-solar", "solar", until = "Made a year")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsFull() = shot("full-settings", "settings")
     @Test fun onboarding() = shot("onboarding", "onboarding")
+
+    /** The widget's clock, as it draws on the home screen. */
+    @Test fun widgetDial() {
+        val app = ApplicationProvider.getApplicationContext<StromApp>()
+        app.store.start(true)
+        val state = runBlocking { withTimeout(60_000) { app.store.state.first { it.data != null } } }
+        val now = Launch.now()
+        val d = state.data!!
+        val entry = com.majidkabir.stromplus.widget.PriceEntry.entry(now, d.setup, d.spot)
+        java.io.File("build/outputs/roborazzi").mkdirs()
+        for ((name, mono) in listOf("widget-dial" to false, "widget-dial-mono" to true)) {
+            val bmp = com.majidkabir.stromplus.widget.dialBitmap(app, entry, 480, mono)
+            java.io.FileOutputStream("build/outputs/roborazzi/$name.png").use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val sample = com.majidkabir.stromplus.widget.dialBitmap(app, com.majidkabir.stromplus.widget.PriceEntry.sample(now), 480)
+        java.io.FileOutputStream("build/outputs/roborazzi/widget-sample.png").use { sample.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    }
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageDayFull() = shot("full-usage-day", "usage-day")
 }
