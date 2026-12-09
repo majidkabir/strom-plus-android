@@ -270,13 +270,13 @@ private fun DrawScope.labels(
     val marked = highlight?.let { DialMath.hour(it.first) + (it.second.epochSecond - it.first.epochSecond) / 7200.0 }
     for (h in listOf(12, 18, 0, 6)) {
         if (!monochrome && marked != null && DialMath.gap(marked, h.toDouble()) < 1.8) continue
-        val style = TextStyle(fontSize = (11 * k).sp, fontWeight = if (h == 0) FontWeight.Bold else FontWeight.Medium, color = muted)
+        val style = TextStyle(fontSize = (11 * k).toSp(), fontWeight = if (h == 0) FontWeight.Bold else FontWeight.Medium, color = muted)
         val text = measurer.measure(label(now, h), style)
         val c = g.point(g.outer + 14 * k, h.toDouble())
         drawText(text, topLeft = Offset(c.x - text.size.width / 2, c.y - text.size.height / 2))
     }
     if (highlight != null && marked != null && !monochrome) {
-        val style = TextStyle(fontSize = (11 * k).sp, fontWeight = FontWeight.Bold, color = Color.White)
+        val style = TextStyle(fontSize = (11 * k).toSp(), fontWeight = FontWeight.Bold, color = Color.White)
         val text = measurer.measure(Format.time(highlight.first), style)
         val raw = g.point(g.outer + 16 * k, marked)
         val w = text.size.width + 14 * k

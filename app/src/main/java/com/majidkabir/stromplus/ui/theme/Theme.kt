@@ -46,11 +46,13 @@ fun StromTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () ->
         darkColorScheme(
             primary = Color(0xFF5AA6FF), onPrimary = Color.Black, background = Color.Black, surface = Color(0xFF1C1C1E),
             surfaceContainer = Color(0xFF1C1C1E), onSurface = Color.White, onSurfaceVariant = Color(0xFF98989F),
+            secondaryContainer = Color(0xFF1F3A5C), onSecondaryContainer = Color.White, outline = Color(0xFF48484A),
         )
     } else {
         lightColorScheme(
             primary = Color(0xFF0A6CD6), onPrimary = Color.White, background = Color(0xFFF2F2F7), surface = Color.White,
             surfaceContainer = Color.White, onSurface = Color.Black, onSurfaceVariant = Color(0xFF6C6C70),
+            secondaryContainer = Color(0xFFDCEBFB), onSecondaryContainer = Color(0xFF0A3D7A), outline = Color(0xFFC7C7CC),
         )
     }
     val surfaces = if (dark) {

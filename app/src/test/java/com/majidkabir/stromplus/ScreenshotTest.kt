@@ -39,4 +39,7 @@ class ScreenshotTest {
     @Test fun now() = shot("now", "now")
     @Test @Config(qualifiers = "+night") fun nowDark() = shot("now-dark", "now", dark = true)
     @Test @Config(qualifiers = "+da") fun nowDanish() = shot("now-da", "now")
+
+    // Whole pages, to check every card (not store pictures).
+    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun nowFull() = shot("full-now", "now")
 }
