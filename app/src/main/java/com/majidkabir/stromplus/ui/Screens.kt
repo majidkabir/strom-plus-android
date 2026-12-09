@@ -13,12 +13,14 @@ import com.majidkabir.stromplus.ui.now.NowScreen
 import com.majidkabir.stromplus.ui.now.Tab
 import com.majidkabir.stromplus.ui.plan.CarDetailScreen
 import com.majidkabir.stromplus.ui.plan.PlanScreen
+import com.majidkabir.stromplus.ui.insights.InsightsScreen
 import com.majidkabir.stromplus.ui.usage.UsageScreen
 
 /** Pages opened inside a tab. */
 sealed interface Route {
     data class Root(val tab: Tab) : Route
     data class Car(val id: String) : Route
+    data class Sub(val page: String) : Route
 }
 
 /** Each tab keeps its own back stack, shown with Navigation 3. */
@@ -29,6 +31,7 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
             mutableStateListOf<Route>(Route.Root(t)).also { s ->
                 // Screenshots of a car's page open on it.
                 if (t == Tab.PLAN && Launch.demo && Launch.screen == "car") s += Route.Car("demo-car")
+                if (t == Tab.INSIGHTS && Launch.demo && Launch.screen in setOf("battery", "solar")) s += Route.Sub(Launch.screen)
             }
         }
     }
@@ -43,10 +46,12 @@ fun Screens(store: Store, tab: Tab, go: (Tab) -> Unit) {
                     Tab.NOW -> NowScreen(store, go)
                     Tab.PLAN -> PlanScreen(store) { stack += Route.Car(it) }
                     Tab.USAGE -> UsageScreen(store)
+                    Tab.INSIGHTS -> InsightsScreen(store) { stack += Route.Sub(it) }
                     else -> Page(r.tab.name) { Card { Muted("…") } }
                 }
             }
             entry<Route.Car> { r -> CarDetailScreen(store, r.id) { back() } }
+            entry<Route.Sub> { r -> Page(r.page) { Card { Muted("…") } } }
         },
     )
 }

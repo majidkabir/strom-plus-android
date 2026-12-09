@@ -142,7 +142,15 @@ fun UsageScreen(store: Store) {
     var pageStart by remember { mutableStateOf<Instant?>(null) }
     var metric by rememberSaveable { mutableStateOf(Metric.KWH) }
     val data = state.data
-    Page(stringResource(R.string.tab_usage), refresh = { store.sync(force = true) }) {
+    Page(stringResource(R.string.tab_usage), refresh = { store.sync(force = true) }, trailing = {
+        SingleChoiceSegmentedButtonRow(Modifier.width(118.dp).height(36.dp)) {
+            Metric.entries.forEachIndexed { i, m ->
+                SegmentedButton(metric == m, { metric = m }, SegmentedButtonDefaults.itemShape(i, 2), icon = {}) {
+                    Text(if (m == Metric.KWH) "kWh" else "kr", fontSize = 12.sp)
+                }
+            }
+        }
+    }) {
         SyncBanner(state) { scope.launch { store.sync(force = true) } }
         if (data == null || data.usage.isEmpty()) {
             if (state.sync !is SyncState.Working) Card {
@@ -205,7 +213,7 @@ fun UsageScreen(store: Store) {
                 }
             }
         }
-        ChartCard(page, res, metric, selected, { selected = it }) { metric = it }
+        ChartCard(page, res, metric, selected) { selected = it }
         SummaryCard(page, res, data)
         if (res == Resolution.DAY || res == Resolution.MONTH || res == Resolution.YEAR) {
             ListCard(page, res) { b ->
@@ -229,7 +237,7 @@ private fun bucketLabel(b: Bucket, res: Resolution) = when (res) {
 }
 
 @Composable
-private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit, setMetric: (Metric) -> Unit) {
+private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit) {
     fun value(b: Bucket) = if (metric == Metric.KWH) b.kWh else b.cost
     val s = page.summary
     val kWh = pick?.kWh ?: s.kWh
@@ -265,16 +273,7 @@ private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Buc
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                SingleChoiceSegmentedButtonRow(Modifier.width(118.dp).height(34.dp)) {
-                    Metric.entries.forEachIndexed { i, m ->
-                        SegmentedButton(metric == m, { setMetric(m) }, SegmentedButtonDefaults.itemShape(i, 2), icon = {}) {
-                            Text(if (m == Metric.KWH) "kWh" else "kr", fontSize = 12.sp)
-                        }
-                    }
-                }
-                InfoButton(stringResource(R.string.how_to_read), stringResource(R.string.explain_usage))
-            }
+            InfoButton(stringResource(R.string.how_to_read), stringResource(R.string.explain_usage))
         }
         Box {
             StackedChart(page, res, metric, pick, select, ahead, perDay)
@@ -435,9 +434,8 @@ private fun ListCard(page: PageData, res: Resolution, drill: (Bucket) -> Unit) {
                     Modifier.fillMaxWidth().clickable { drill(b) }.padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(bucketLabel(b, res), style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+                    Text(bucketLabel(b, res), style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.weight(1f))
                     Box(Modifier.width(48.dp)) { ShareBar(b.split, 6.dp) }
-                    Box(Modifier.weight(1f))
                     Column(horizontalAlignment = Alignment.End) {
                         Text(Format.krWhole(b.cost), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         Muted(Format.kWh(b.kWh) + (b.paidPrice?.let { " · " + Format.kr(it) + "/kWh" } ?: ""), style = MaterialTheme.typography.bodySmall)

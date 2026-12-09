@@ -55,6 +55,8 @@ fun Page(
     title: String,
     refresh: (suspend () -> Unit)? = null,
     scroll: ScrollState = rememberScrollState(),
+    /** Beside the title, like an iOS toolbar item. */
+    trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -69,10 +71,10 @@ fun Page(
                 Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 12.dp, bottom = 2.dp),
-                )
+                Row(Modifier.padding(top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    trailing?.invoke()
+                }
                 content()
             }
         }
