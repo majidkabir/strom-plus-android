@@ -53,9 +53,9 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h4000dp-xxhdpi") fun solarFull() = shot("full-solar", "solar", until = "Made a year")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsFull() = shot("full-settings", "settings")
     @Test fun onboarding() = shot("onboarding", "onboarding")
-    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi-night") fun planDark() = shot("dark-plan", "plan", dark = true)
-    @Test @Config(qualifiers = "w411dp-h3200dp-xxhdpi-night") fun batteryDark() = shot("dark-battery", "battery", dark = true, until = "Lower bill")
-    @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi-night") fun insightsDark() = shot("dark-insights", "insights", dark = true, until = "Day by day")
+    @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun planDark() = shot("dark-plan", "plan", dark = true)
+    @Test @Config(qualifiers = "w411dp-h3200dp-night-xxhdpi") fun batteryDark() = shot("dark-battery", "battery", dark = true, until = "Lower bill")
+    @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun insightsDark() = shot("dark-insights", "insights", dark = true, until = "Day by day")
 
     /** The widget's clock, as it draws on the home screen. */
     @Test fun widgetDial() {

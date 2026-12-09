@@ -36,7 +36,7 @@ abstract class StoreShots(private val lang: String) {
         fun shows(t: String) = compose.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty()
         if (until != null) compose.waitUntil(180_000) { shows(until) || (orUntil != null && shows(orUntil)) }
         // Let a section scroll settle.
-        if (section != null) { compose.mainClock.advanceTimeBy(5_000); Thread.sleep(3_000); compose.waitForIdle() }
+        if (section != null) repeat(5) { Thread.sleep(1_000); compose.waitForIdle() }
         compose.onRoot().captureRoboImage("build/outputs/roborazzi/store-$lang-$name.png")
     }
 }
