@@ -26,7 +26,8 @@ object FakeKeyStore {
 
     fun install() {
         if (Security.getProvider("AndroidKeyStore") != null) return
-        Security.addProvider(object : Provider("AndroidKeyStore", "1.0", "Test stand-in for the Android Keystore") {
+        @Suppress("DEPRECATION")
+        Security.addProvider(object : Provider("AndroidKeyStore", 1.0, "Test stand-in for the Android Keystore") {
             init {
                 put("KeyStore.AndroidKeyStore", Store::class.java.name)
                 put("KeyGenerator.AES", Generator::class.java.name)

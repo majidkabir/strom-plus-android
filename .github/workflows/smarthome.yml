@@ -134,7 +134,8 @@ jobs:
           echo "EVCC_BIN=/tmp/evcc/evcc" >> $GITHUB_ENV
           echo "EVCC_URL=http://localhost:7070" >> $GITHUB_ENV
           if [ "${{ matrix.evcc_mode }}" = demo ]; then
-            ./evcc --demo > evcc.log 2>&1 &
+            # Older evcc has no --demo: without a config file it starts in demo mode.
+            if ./evcc --help 2>&1 | grep -q -- '--demo'; then ./evcc --demo > evcc.log 2>&1 & else ./evcc > evcc.log 2>&1 & fi
           else
             # A real evcc.yaml, as a user has it, with the tariff YAML the app shows pasted in.
             cd $GITHUB_WORKSPACE
