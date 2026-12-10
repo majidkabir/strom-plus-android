@@ -8,6 +8,8 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -136,8 +138,8 @@ private fun EvccCard(store: Store, evcc: EvccStatus?, setup: PriceSetup) {
         s?.loadpoints?.forEach { lp ->
             val car = s.vehicles.firstOrNull { it.name == lp.vehicleName }?.title ?: lp.vehicleName
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(lp.title.ifEmpty { stringResource(R.string.charger) }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Muted(listOfNotNull(car, lp.vehicleSoc?.takeIf { it > 0 }?.let { "${it.toInt()} %" }).joinToString(" · ").ifEmpty { stringResource(R.string.no_car) })
+                Text(lp.title.ifEmpty { stringResource(R.string.charger) }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp).widthIn(max = 200.dp))
+                Muted(listOfNotNull(car, lp.vehicleSoc?.takeIf { it > 0 }?.let { "${it.toInt()} %" }).joinToString(" · ").ifEmpty { stringResource(R.string.no_car) }, modifier = Modifier.weight(1f).wrapContentWidth(Alignment.End))
             }
         }
         Divider()
@@ -342,8 +344,8 @@ private fun Picker(label: String, options: List<HomeAssistant.Entity>, chosen: S
     var open by remember { mutableStateOf(false) }
     Box {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { open = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Text(options.firstOrNull { it.id == chosen }?.name ?: chosen ?: none, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp).widthIn(max = 200.dp))
+            Text(options.firstOrNull { it.id == chosen }?.name ?: chosen ?: none, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
         }
         DropdownMenu(open, { open = false }) {
             DropdownMenuItem({ Text(none) }, { open = false; set(null) })
