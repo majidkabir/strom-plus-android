@@ -37,6 +37,8 @@ object FakeKeyStore {
 
     class Store : KeyStoreSpi() {
         override fun engineGetKey(alias: String, password: CharArray?): Key? = keys[alias]
+        override fun engineGetEntry(alias: String, protParam: java.security.KeyStore.ProtectionParameter?): java.security.KeyStore.Entry? =
+            keys[alias]?.let { java.security.KeyStore.SecretKeyEntry(it) }
         override fun engineGetCertificateChain(alias: String): Array<Certificate>? = null
         override fun engineGetCertificate(alias: String): Certificate? = null
         override fun engineGetCreationDate(alias: String): Date = Date()

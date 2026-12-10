@@ -172,7 +172,15 @@ jobs:
               vehicle: model_y
           EOF
             cat tariff.yaml >> evcc.yaml
-            ./evcc --config evcc.yaml --database /tmp/evcc/evcc.db > evcc.log 2>&1 &
+            # Energi Data Service limits calls a minute; evcc gives up the tariff if it gets "too many": wait and retry.
+            for try in 1 2 3; do
+              ./evcc --config evcc.yaml --database /tmp/evcc/evcc.db > evcc.log 2>&1 &
+              for i in $(seq 60); do curl -fs localhost:7070/api/state >/dev/null && break; sleep 1; done
+              sleep 5
+              if curl -fs localhost:7070/api/tariff/grid | grep -q '"rates"'; then break; fi
+              echo "::warning::evcc tariff not ready (try $try): $(grep -i tariff evcc.log | tail -1 | cut -c1-200)"
+              pkill -f 'evcc --config'; sleep 70
+            done
           fi
           for i in $(seq 60); do curl -fs localhost:7070/api/state >/dev/null && break; sleep 1; done
           curl -fs localhost:7070/api/state | head -c 300; echo

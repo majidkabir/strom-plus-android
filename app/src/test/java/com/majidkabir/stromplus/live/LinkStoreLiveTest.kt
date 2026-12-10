@@ -91,6 +91,7 @@ class LinkStoreLiveTest {
         report("[$label] refresh: offline=${ev.offline}, price check ${ev.prices?.let { "${it.compared} stretches, max ${"%.4f".format(it.maxDiff)} kr, same=${LinkStore.same(it.maxDiff)}" } ?: "none (evcc has no grid tariff)"}, sessions ${ev.sessions.size}")
         env("EVCC_EXPECT_SAME")?.let { assertTrue("evcc's price is Strøm+'s", LinkStore.same(ev.prices?.maxDiff)) }
         val soc = state.loadpoints.firstOrNull { it.vehicleName == vehicle }?.vehicleSoc
+        if (soc != null && soc > 0) until("battery from evcc saved", 10) { garage.cars.value.first { it.id == car.id }.batteryPercent == soc }
         val synced = garage.cars.value.first { it.id == car.id }
         report("[$label] battery: evcc says ${soc ?: "-"} %, car in app ${synced.batteryPercent} %")
         if (soc != null && soc > 0) assertEquals(soc, synced.batteryPercent, 0.5)
