@@ -41,9 +41,12 @@ class HomeAssistant(private val http: HttpClient, baseUrl: String, private var t
     /** A sign-in. `refresh` is null for a long-lived token pasted by hand. */
     data class Tokens(val access: String, val expires: Instant?, val refresh: String?)
 
-    class Failure(message: String, val code: Int = 0) : Exception(message) {
+    open class Failure(message: String, val code: Int = 0) : Exception(message) {
         val signedOut: Boolean get() = code == 401 || code == 403
     }
+
+    /** Only an administrator may write automations; the sign-in itself is fine. */
+    class NeedsAdmin : Exception("Only a Home Assistant administrator can add automations")
 
     data class Config(val zone: ZoneId, val name: String?, val version: String?)
 
@@ -79,30 +82,52 @@ class HomeAssistant(private val http: HttpClient, baseUrl: String, private var t
 
     /** Writes (or rewrites) Strøm+'s automation for one appliance. Needs an administrator sign-in. */
     suspend fun saveAutomation(id: String, c: HaAutomation.Config) {
-        val body = buildJsonObject {
-            put("id", id)
-            put("alias", c.alias)
-            put("description", c.description)
-            put("mode", "single")
-            putJsonArray("triggers") { add(buildJsonObject { put("trigger", "time"); put("at", c.at) }) }
-            putJsonArray("conditions") {
-                add(buildJsonObject { put("condition", "template"); put("value_template", "{{ now().date() | string == '${c.date}' }}") })
-            }
-            putJsonArray("actions") {
-                add(buildJsonObject { put("action", c.action); putJsonObject("target") { put("entity_id", c.entity) } })
-            }
-        }
-        call {
-            http.post("$base/api/config/automation/config/$id") {
-                auth()
-                contentType(ContentType.Application.Json)
-                setBody(body.toString())
-            }
+        try {
+            postAutomation(id, automation(id, c, current = true))
+        } catch (e: Failure) {
+            // Home Assistant before 2024.10 only knows the older words (trigger/platform, action/service).
+            if (e.code == 400 && "extra keys" in (e.message ?: "")) postAutomation(id, automation(id, c, current = false)) else throw e
         }
     }
 
+    private fun automation(id: String, c: HaAutomation.Config, current: Boolean) = buildJsonObject {
+        put("id", id)
+        put("alias", c.alias)
+        put("description", c.description)
+        put("mode", "single")
+        putJsonArray(if (current) "triggers" else "trigger") {
+            add(buildJsonObject { put(if (current) "trigger" else "platform", "time"); put("at", c.at) })
+        }
+        putJsonArray(if (current) "conditions" else "condition") {
+            add(buildJsonObject { put("condition", "template"); put("value_template", "{{ now().date() | string == '${c.date}' }}") })
+        }
+        putJsonArray(if (current) "actions" else "action") {
+            add(buildJsonObject { put(if (current) "action" else "service", c.action); putJsonObject("target") { put("entity_id", c.entity) } })
+        }
+    }
+
+    private suspend fun postAutomation(id: String, body: JsonObject) {
+        try {
+            call {
+                http.post("$base/api/config/automation/config/$id") {
+                    auth()
+                    contentType(ContentType.Application.Json)
+                    setBody(body.toString())
+                }
+            }
+        } catch (e: Failure) {
+            // The sign-in works (it just read the states), so 401 here means the user isn't an administrator.
+            if (e.code == 401 || e.code == 403) throw NeedsAdmin() else throw e
+        }
+    }
+
+    /** Removes Strøm+'s automation. Already gone is fine (Home Assistant says 400 "not found" for that). */
     suspend fun deleteAutomation(id: String) {
-        call(allow404 = true) { http.delete("$base/api/config/automation/config/$id") { auth() } }
+        try {
+            call(allow404 = true) { http.delete("$base/api/config/automation/config/$id") { auth() } }
+        } catch (e: Failure) {
+            if (!(e.code == 400 && "not found" in (e.message ?: "").lowercase())) throw e
+        }
     }
 
     /** The automation entity Home Assistant made from Strøm+'s automation `id`, once it has loaded it. */

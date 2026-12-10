@@ -173,7 +173,7 @@ class LinkStoreLiveTest {
         val result = runCatching { links.autoStart(dishwasher, "Dishwasher", plan) }
         if (!admin) {
             report("[$label] non-admin auto-start → '${result.exceptionOrNull()?.message?.take(140)}'")
-            assertTrue("refused for non-admin", result.isFailure)
+            assertTrue("refused for non-admin, said plainly", result.exceptionOrNull() is HomeAssistant.NeedsAdmin)
             assertFalse("still signed in", links.state.value.ha!!.signedOut)
             links.disconnectHa().join()
             return@runBlocking
@@ -200,6 +200,7 @@ class LinkStoreLiveTest {
         assertNotNull("app knows it started", ha.started[dishwasher.id])
         val left = automation(url, token, id)
         report("[$label] automation left in Home Assistant after it ran: ${left != null}")
+        assertNull("automation taken out after it ran", left)
 
         // Plan again for tomorrow, then cancel: gone from Home Assistant.
         links.autoStart(dishwasher, "Dishwasher", plan.copy(start = slot + 96))
@@ -207,6 +208,7 @@ class LinkStoreLiveTest {
         delay(1500)
         val gone = http.get("$url/api/config/automation/config/$id") { header("Authorization", "Bearer $token") }
         report("[$label] after cancel: config ${gone.status.value}")
+        assertEquals(404, gone.status.value)
 
         // Signed out from Home Assistant's side: the app says so.
         links.disconnectHa().join()

@@ -98,3 +98,5 @@ evcc_mode_off = Fra
 cheap_share_today = **%@** af det i billige timer
 plug_in_evcc_start = Sæt i, evcc starter %@
 starts_by_itself = Starter af sig selv
+evcc_pick_charger = evcc kan ikke læse bilens batteri, så den planlægger i kWh ved en lader. Sæt bilen til, eller vælg laderen i stedet.
+ha_needs_admin = Kun en administrator i Home Assistant kan tilføje automatiseringer. Log ind som administrator, eller bed en om at logge ind.

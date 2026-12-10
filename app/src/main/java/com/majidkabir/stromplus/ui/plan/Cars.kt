@@ -427,6 +427,7 @@ private fun EvccSend(store: Store, car: Car, plan: Plan, data: com.majidkabir.st
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var evccPlan by remember { mutableStateOf<com.majidkabir.stromplus.core.EvccPlan?>(null) }
+    val noCharger = stringResource(R.string.evcc_pick_charger)
     val deadline = com.majidkabir.stromplus.core.Planner.deadline(car.readyBy, car.charge.minutes, now)
     val sent = car.sentStart?.let { abs(it.epochSecond - deadline.epochSecond) < 60 } ?: false
     androidx.compose.runtime.LaunchedEffect(sent, car.id) { if (sent) evccPlan = runCatching { store.links.planFor(car, data, now) }.getOrNull() }
@@ -442,7 +443,7 @@ private fun EvccSend(store: Store, car: Car, plan: Plan, data: com.majidkabir.st
                         store.garage.cars.value.firstOrNull { it.id == car.id }?.let { store.garage.update(it.copy(sentStart = deadline)) }
                         evccPlan = runCatching { store.links.planFor(car, data, now) }.getOrNull()
                     } catch (e: Exception) {
-                        error = e.message
+                        error = if (e is com.majidkabir.stromplus.data.Evcc.NoCharger) noCharger else e.message
                     }
                     sending = false
                 }

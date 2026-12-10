@@ -154,11 +154,13 @@ private fun AppliancesCard(store: Store, data: EnergyData?, list: List<Appliance
     val links by store.links.state.collectAsState()
     val scope = rememberCoroutineScope()
     val failed = stringResource(R.string.auto_start_failed, "%s")
+    val needsAdmin = stringResource(R.string.ha_needs_admin)
     fun autoStart(a: Appliance, p: Plan) = scope.launch {
         try {
             store.links.autoStart(a, a.label(context), p)
         } catch (e: Exception) {
-            android.widget.Toast.makeText(context, failed.format(e.message?.take(80).orEmpty()), android.widget.Toast.LENGTH_LONG).show()
+            val text = if (e is com.majidkabir.stromplus.data.HomeAssistant.NeedsAdmin) needsAdmin else failed.format(e.message?.take(80).orEmpty())
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show()
         }
     }
     val plans = list.map { a -> data?.let { Planner.plan(a, it, now) } }
