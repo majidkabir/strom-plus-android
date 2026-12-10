@@ -96,8 +96,9 @@ fun Page(
     ScrollToSection(scroll, sections)
     val body: @Composable () -> Unit = { CompositionLocalProvider(LocalSections provides sections) {
         Column(
-            Modifier.fillMaxSize().background(LocalSurfaces.current.page).verticalScroll(scroll)
-                .windowInsetsPadding(WindowInsets.statusBars),
+            // Inset outside the scroll, so content never slides under the status bar.
+            Modifier.fillMaxSize().background(LocalSurfaces.current.page).windowInsetsPadding(WindowInsets.statusBars)
+                .verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(

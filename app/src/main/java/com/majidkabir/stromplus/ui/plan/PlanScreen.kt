@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -434,8 +435,8 @@ private fun ApplianceEditor(start: Appliance, isNew: Boolean, starters: List<com
                     val none = stringResource(R.string.auto_start_none)
                     Box {
                         Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.auto_start_with), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                            Text(starters.firstOrNull { it.id == a.starter }?.name ?: a.starter ?: none, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(stringResource(R.string.auto_start_with), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp).widthIn(max = 200.dp))
+                            Text(starters.firstOrNull { it.id == a.starter }?.name ?: a.starter ?: none, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.weight(1f))
                         }
                         DropdownMenu(open, { open = false }) {
                             DropdownMenuItem({ Text(none) }, { a = a.copy(starter = null); open = false })

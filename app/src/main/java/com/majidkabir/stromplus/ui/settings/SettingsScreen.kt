@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -100,8 +101,9 @@ private fun Section(title: String, footer: String? = null, content: @Composable 
 
 @Composable
 private fun InfoRow(label: String, value: String) = androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-    Text(value, style = MaterialTheme.typography.bodyLarge, color = LocalSurfaces.current.muted, textAlign = TextAlign.End, modifier = Modifier.padding(start = 12.dp))
+    // The label keeps its own width; a long value (an address) wraps on its side.
+    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp).widthIn(max = 200.dp))
+    Text(value, style = MaterialTheme.typography.bodyLarge, color = LocalSurfaces.current.muted, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
 }
 
 @Composable
@@ -159,8 +161,8 @@ fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -
             var menu by remember { mutableStateOf(false) }
             Box {
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.price_area), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                    Text(areaLabel(setup.area), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.price_area), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 12.dp).widthIn(max = 200.dp))
+                    Text(areaLabel(setup.area), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
                 }
                 DropdownMenu(menu, { menu = false }) {
                     for (a in PriceArea.entries) DropdownMenuItem({ Text(areaLabel(a)) }, { menu = false; store.updateSetup { it.copy(area = a) } })
