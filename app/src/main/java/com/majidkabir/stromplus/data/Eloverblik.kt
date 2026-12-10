@@ -201,6 +201,10 @@ class Eloverblik(private val http: HttpClient, refreshToken: String) {
 
     companion object {
         const val BASE = "https://api.eloverblik.dk/customerapi/api/"
+
+        /** Eloverblik's tokens are JWTs: three base64url parts, the first starting "eyJ". */
+        fun looksLikeToken(text: String): Boolean =
+            text.startsWith("eyJ") && text.length in 100..8000 && text.count { it == '.' } == 2 && text.all { it.isLetterOrDigit() || it in "-_." }
         private val DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(Time.zone)
 
         private fun body(meter: String) = """{"meteringPoints":{"meteringPoint":["$meter"]}}"""
