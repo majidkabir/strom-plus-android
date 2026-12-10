@@ -282,6 +282,41 @@ fun Onboarding(store: Store, close: () -> Unit) {
     val busyText = stringResource(R.string.error_busy)
     val noMeter = stringResource(R.string.error_no_meter)
     val offline = stringResource(R.string.error_offline)
+    fun connect() = scope.launch {
+        busy = true
+        failure = null
+        try {
+            val points = store.connect(token)
+            val list = points.filter(::isConsumption).ifEmpty { points }
+            if (list.size == 1) { store.choose(list[0]); close() } else meters = list
+        } catch (e: Eloverblik.Failure) {
+            failure = when (e) {
+                Eloverblik.Failure.BadToken -> badToken
+                Eloverblik.Failure.Busy -> busyText
+                Eloverblik.Failure.NoMeter -> noMeter
+                else -> e.message
+            }
+        } catch (e: Exception) {
+            failure = offline
+        } finally {
+            busy = false
+        }
+    }
+    // Back from Eloverblik with the token copied: take it from the clipboard and connect, no pasting needed.
+    var opened by remember { mutableStateOf(false) }
+    var tried by remember { mutableStateOf<String?>(null) }
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    androidx.compose.runtime.LaunchedEffect(focused, opened) {
+        if (!focused || !opened || busy) return@LaunchedEffect
+        val clip = runCatching {
+            context.getSystemService(ClipboardManager::class.java).primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim()
+        }.getOrNull() ?: return@LaunchedEffect
+        if (Eloverblik.looksLikeToken(clip) && clip != tried) {
+            tried = clip
+            token = clip
+            connect()
+        }
+    }
     fun isConsumption(m: MeteringPoint) = m.type == "E17" || m.type.isEmpty()
     ModalBottomSheet(onDismissRequest = { if (!busy) close() }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -309,11 +344,16 @@ fun Onboarding(store: Store, close: () -> Unit) {
                 }
             } else {
                 Card {
-                    Step(1, stringResource(R.string.step1_title), stringResource(R.string.step1_text)) { open(context, "https://eloverblik.dk") }
+                    Step(1, stringResource(R.string.step1_title), stringResource(R.string.step1_text))
+                    Button(onClick = { opened = true; open(context, "https://eloverblik.dk") }, Modifier.fillMaxWidth()) {
+                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.open_eloverblik), fontWeight = FontWeight.SemiBold)
+                    }
                     Step(2, stringResource(R.string.step2_title), stringResource(R.string.step2_text))
                     Step(3, stringResource(R.string.step3_title), stringResource(R.string.step3_text))
-                    Step(4, stringResource(R.string.step4_title), stringResource(R.string.step4_text))
                 }
+                Text(stringResource(R.string.step4_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 OutlinedTextField(
                     token, { token = it }, Modifier.fillMaxWidth().height(120.dp), placeholder = { Text(stringResource(R.string.token)) },
                     textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
@@ -328,28 +368,7 @@ fun Onboarding(store: Store, close: () -> Unit) {
                         Text(stringResource(R.string.paste))
                     }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = {
-                        scope.launch {
-                            busy = true
-                            failure = null
-                            try {
-                                val points = store.connect(token)
-                                val list = points.filter(::isConsumption).ifEmpty { points }
-                                if (list.size == 1) { store.choose(list[0]); close() } else meters = list
-                            } catch (e: Eloverblik.Failure) {
-                                failure = when (e) {
-                                    Eloverblik.Failure.BadToken -> badToken
-                                    Eloverblik.Failure.Busy -> busyText
-                                    Eloverblik.Failure.NoMeter -> noMeter
-                                    else -> e.message
-                                }
-                            } catch (e: Exception) {
-                                failure = offline
-                            } finally {
-                                busy = false
-                            }
-                        }
-                    }, enabled = token.trim().length >= 20 && !busy, modifier = Modifier.width(150.dp)) {
+                    Button(onClick = { connect() }, enabled = token.trim().length >= 20 && !busy, modifier = Modifier.width(150.dp)) {
                         if (busy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
                         else Text(stringResource(R.string.connect))
                     }
