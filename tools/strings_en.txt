@@ -641,3 +641,5 @@ evcc_mode_off = Off
 cheap_share_today = **%@** of it at cheap hours
 plug_in_evcc_start = Plug in, evcc starts %@
 starts_by_itself = Starts by itself
+evcc_pick_charger = evcc can't read this car's battery, so it plans in kWh at a charger. Plug the car in, or choose the charger instead.
+ha_needs_admin = Only a Home Assistant administrator can add automations. Sign in as an administrator, or ask one to sign in.

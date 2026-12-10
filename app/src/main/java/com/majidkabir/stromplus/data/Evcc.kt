@@ -15,6 +15,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -30,7 +31,11 @@ class Evcc(private val http: HttpClient, baseUrl: String) {
 
     class Failure(message: String) : Exception(message)
 
-    data class Vehicle(val name: String, val title: String, val capacityKWh: Double?)
+    /** The car can't report its battery and isn't at a charger, so evcc has nowhere to plan its kWh. */
+    class NoCharger : Exception("evcc can't read this car's battery and it isn't at a charger")
+
+    /** `hasSoc` is false for cars evcc can't read the battery of (its "offline" vehicles). */
+    data class Vehicle(val name: String, val title: String, val capacityKWh: Double?, val hasSoc: Boolean = true)
 
     data class Loadpoint(
         /** evcc counts loadpoints from 1 in its API. */
@@ -57,6 +62,16 @@ class Evcc(private val http: HttpClient, baseUrl: String) {
     ) {
         fun loadpointFor(vehicle: String?): Loadpoint? =
             loadpoints.firstOrNull { vehicle != null && it.vehicleName == vehicle } ?: loadpoints.singleOrNull()
+
+        /**
+         * evcc plans a car by battery % only when it knows the car's battery size and level; otherwise it plans by
+         * kWh at the charger and ignores a % plan (core/loadpoint.go socBasedPlanning).
+         */
+        fun plansBySoc(vehicle: String): Boolean {
+            val v = vehicles.firstOrNull { it.name == vehicle } ?: return true
+            val soc = loadpoints.firstOrNull { it.vehicleName == vehicle }?.vehicleSoc ?: 0.0
+            return (v.capacityKWh ?: 0.0) > 0 && (v.hasSoc || soc > 0)
+        }
     }
 
     suspend fun state(): State {
@@ -64,7 +79,8 @@ class Evcc(private val http: HttpClient, baseUrl: String) {
         val vehicles = when (val v = o["vehicles"]) {
             is JsonObject -> v.map { (name, x) ->
                 val vo = x as? JsonObject
-                Vehicle(name, vo?.str("title") ?: name, vo?.num("capacity"))
+                val features = (vo?.get("features") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.lowercase() }
+                Vehicle(name, vo?.str("title") ?: name, vo?.num("capacity"), hasSoc = "offline" !in features)
             }
             else -> emptyList()
         }

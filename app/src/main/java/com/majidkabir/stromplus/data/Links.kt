@@ -169,7 +169,16 @@ class LinkStore(context: Context, private val scope: CoroutineScope) {
     suspend fun send(car: Car, readyBy: Instant) {
         val e = evcc() ?: return
         when (val t = Evcc.Target.of(car.evcc)) {
-            is Evcc.Target.Car -> e.planSoc(t.name, car.targetPercent.toInt(), readyBy)
+            is Evcc.Target.Car -> {
+                val s = e.state()
+                if (s.plansBySoc(t.name)) {
+                    e.planSoc(t.name, car.targetPercent.toInt(), readyBy)
+                } else {
+                    // A car evcc can't read: the same goal as kWh at the charger it is at.
+                    val lp = s.loadpoints.firstOrNull { it.vehicleName == t.name } ?: s.loadpoints.singleOrNull() ?: throw Evcc.NoCharger()
+                    e.planEnergy(lp.id, car.charge.kWh, readyBy)
+                }
+            }
             is Evcc.Target.Charger -> e.planEnergy(t.loadpoint, car.charge.kWh, readyBy)
             null -> return
         }
@@ -359,7 +368,11 @@ class LinkStore(context: Context, private val scope: CoroutineScope) {
                 if (last != null && !last.isBefore(at.minusSeconds(120))) id to last else null
             }.toMap()
             val stillPlanned = h.autoStarts.filter { (id, at) -> id !in started && at.isAfter(now.minusSeconds(15 * 60)) }
-            if (stillPlanned != h.autoStarts) saveAutos(stillPlanned)
+            if (stillPlanned != h.autoStarts) {
+                // Done or past: take Strøm+'s automation out of Home Assistant's list again.
+                (h.autoStarts.keys - stillPlanned.keys).forEach { id -> runCatching { client.deleteAutomation(HaAutomation.id(id)) } }
+                saveAutos(stillPlanned)
+            }
             _state.update {
                 it.copy(
                     ha = it.ha?.copy(
