@@ -287,7 +287,7 @@ fun Onboarding(store: Store, close: () -> Unit) {
         failure = null
         try {
             val points = store.connect(token)
-            val list = points.filter(::isConsumption).ifEmpty { points }
+            val list = points.filter { it.type == "E17" || it.type.isEmpty() }.ifEmpty { points }
             if (list.size == 1) { store.choose(list[0]); close() } else meters = list
         } catch (e: Eloverblik.Failure) {
             failure = when (e) {
