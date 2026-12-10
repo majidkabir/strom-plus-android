@@ -1,4 +1,4 @@
-package com.majidkabir.stromplus
+package com.majidkabir.stromplus.live
 
 import com.majidkabir.stromplus.core.EvccPrices
 import com.majidkabir.stromplus.core.EnergyData
@@ -82,6 +82,16 @@ class SmartHomeLiveTest {
         report("evcc sessions: ${sessions.size}${sessions.firstOrNull()?.let { ", first ${it.kWh} kWh ${it.vehicle}" } ?: ""}")
     }
 
+    /** The YAML the app shows under "Use Strøm+'s prices in evcc", for the workflow to paste into a real evcc.yaml. */
+    @Test
+    fun writeTariffForEvcc(): Unit = runBlocking {
+        val out = System.getenv("EVCC_TARIFF_OUT")
+        assumeTrue(out != null)
+        val data = LiveSupport.data(http)
+        File(out!!).writeText(EvccPrices.yaml(data.setup))
+        report("tariff YAML for evcc: ${File(out).readLines().size} lines, good until ${EvccPrices.goodUntil(data.setup) ?: "no known change"}")
+    }
+
     /** Strøm+'s formula, run by the real evcc, gives Strøm+'s price for a real grid company, in any time zone. */
     @Test
     fun evccFormulaGivesStromPlusPrice(): Unit = runBlocking {
@@ -89,13 +99,11 @@ class SmartHomeLiveTest {
         assumeTrue(bin != null)
         val now = Instant.now()
         // Radius (DK2) and Energinet's tariffs and the electricity duty, as Eloverblik would give them.
-        val tariffs = datahub("5790000705689", listOf("DT_C_01")) + datahub("5790000432752", listOf("40000", "41000", "EA-001"))
+        val tariffs = LiveSupport.tariffs(http)
         report("Radius + Energinet tariffs: ${tariffs.size} (${tariffs.joinToString { it.name.take(20) }})")
         assertTrue("tariffs found", tariffs.size >= 4)
-        val setup = PriceSetup(area = PriceArea.DK2, supplierOrePerKWh = 4.95, tariffs = tariffs)
-        delay(65_000)
-        val spot = EnergiData(http).spot(PriceArea.DK2, Time.startOfDay(now), Time.addDays(2, Time.startOfDay(now)))
-        val data = EnergyData(emptyMap(), spot, setup)
+        val data = LiveSupport.data(http, now)
+        val setup = data.setup
         val yaml = EvccPrices.yaml(setup, now)
         val dir = File("build/evcc").apply { mkdirs() }
         File(dir, "evcc.yaml").writeText(yaml)
@@ -198,37 +206,6 @@ class SmartHomeLiveTest {
     }
 
     private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
-
-    /** Tariffs from DataHub's public price list, valid now and later, the way Eloverblik gives them. */
-    private suspend fun datahub(gln: String, codes: List<String>): List<Tariff> {
-        // Energi Data Service allows a few calls a minute: wait when it says so.
-        repeat(3) {
-            val r = runCatching { datahubOnce(gln, codes) }
-            if (r.isSuccess) return r.getOrThrow()
-            if (r.exceptionOrNull()?.message?.contains("429") != true) throw r.exceptionOrNull()!!
-            delay(65_000)
-        }
-        return datahubOnce(gln, codes)
-    }
-
-    private suspend fun datahubOnce(gln: String, codes: List<String>): List<Tariff> {
-        val filter = """{"GLN_Number":["$gln"],"ChargeTypeCode":[${codes.joinToString(",") { "\"$it\"" }}]}"""
-        val text = http.get("https://api.energidataservice.dk/dataset/DatahubPricelist") {
-            url.parameters.append("filter", filter)
-            url.parameters.append("start", Time.addDays(-400, Instant.now()).toString().take(10))
-            url.parameters.append("limit", "200")
-        }.bodyAsText()
-        val records = ((json.parseToJsonElement(text) as? JsonObject)?.get("records") as? JsonArray)?.map { it as JsonObject }
-            ?: error("DatahubPricelist answered: ${text.take(300)}")
-        val local = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-        return records.mapNotNull { r ->
-            val from = LocalDateTime.parse(r.s("ValidFrom"), local).atZone(Time.zone).toInstant()
-            val to = r.s("ValidTo")?.let { LocalDateTime.parse(it, local).atZone(Time.zone).toInstant() }
-            if (to != null && to.isBefore(Instant.now())) return@mapNotNull null
-            val hours = (1..24).map { h -> (r["Price$h"] as? JsonPrimitive)?.doubleOrNull ?: (r["Price1"] as JsonPrimitive).doubleOrNull!! }
-            Tariff(r.s("Note") ?: r.s("ChargeTypeCode")!!, gln, from, to, (0 until 96).map { hours[it / 4] })
-        }
-    }
 
     /** `evcc tariff grid` with a config file, in a given time zone, read back as rates. */
     private fun evccTariff(bin: String, config: File, zone: String): List<Rate> {
