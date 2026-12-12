@@ -349,11 +349,7 @@ private fun LaneIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, at: 
 @Composable
 fun PlanStrip(plan: Plan, data: EnergyData, now: Instant) {
     val first = Time.slot(now)
-    val deadline = plan.appliance.readyBy?.let { rb ->
-        var d = Time.startOfDay(now).plusSeconds(rb * 60L)
-        while (d.epochSecond - now.epochSecond < plan.appliance.minutes * 60L) d = Time.addDays(1, d)
-        Time.slot(d)
-    } ?: Int.MAX_VALUE
+    val deadline = plan.appliance.readyBy?.let { rb -> Time.slot(Planner.deadline(rb, plan.appliance.minutes, now)) } ?: Int.MAX_VALUE
     val last = max(plan.end, min((data.lastPriceSlot ?: plan.end) + 1, deadline))
     val slots = (first until last).toList()
     val prices = slots.map { data.price(it) ?: 0.0 }

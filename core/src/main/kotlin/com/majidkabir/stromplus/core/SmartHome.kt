@@ -289,7 +289,7 @@ object HaAutomation {
         return Config(
             alias = "Strøm+: $name",
             description = "Planned by Strøm+ for the cheapest time. Strøm+ changes it when you plan again.",
-            at = local.toLocalTime().withSecond(0).withNano(0).let { "%02d:%02d:00".format(it.hour, it.minute) },
+            at = local.toLocalTime().withSecond(0).withNano(0).let { String.format(java.util.Locale.ROOT, "%02d:%02d:00", it.hour, it.minute) },
             date = local.toLocalDate().toString(),
             action = action(entity),
             entity = entity,
