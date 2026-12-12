@@ -239,19 +239,18 @@ private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Inst
                         style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        buildAnnotatedString {
-                            withStyle(SpanStyle(color = muted)) { append(detail) }
-                            if (saveText != null) {
-                                withStyle(SpanStyle(color = muted)) { append(" · ") }
-                                withStyle(SpanStyle(color = Palette.saving, fontWeight = FontWeight.Bold)) { append(saveText) }
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
-                    if (plan != null) Muted(stringResource(R.string.done_at, Format.time(plan.end)), style = MaterialTheme.typography.bodySmall)
-                }
+                // Three lines, so the saving is never cut off: what to do and the saving, then when it's done.
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(color = muted)) { append(detail) }
+                        if (saveText != null) {
+                            withStyle(SpanStyle(color = muted)) { append(" · ") }
+                            withStyle(SpanStyle(color = Palette.saving, fontWeight = FontWeight.Bold)) { append(saveText) }
+                        }
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (plan != null) Muted(stringResource(R.string.done_at, Format.time(plan.end)), style = MaterialTheme.typography.bodySmall)
             }
         }
         if (auto != null && (autoOn != null || (plan != null && !plan.startsNow(now)))) {
