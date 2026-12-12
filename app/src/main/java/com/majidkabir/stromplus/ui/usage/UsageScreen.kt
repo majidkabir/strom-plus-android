@@ -201,7 +201,7 @@ fun UsageScreen(store: Store) {
             Resolution.MONTH -> Time.localDate(current).year.toString()
             Resolution.YEAR -> stringResource(R.string.all_years)
         }
-        val latest = defaultStart(res, null)
+        val latest = pageOf(res, Instant.now())
         fun move(by: Int) {
             if (by < 0 && back) res.page(current, -1)?.let { pageStart = it }
             if (by > 0 && forward) next?.let { pageStart = it }
