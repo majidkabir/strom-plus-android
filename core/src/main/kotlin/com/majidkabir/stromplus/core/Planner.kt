@@ -59,9 +59,10 @@ data class Plan(
 object Planner {
     /** The next time the clock shows `readyBy` (minutes after midnight), at least `minutes` from now. */
     fun deadline(readyBy: Int, minutes: Int, now: Instant = Instant.now()): Instant {
-        var deadline = Time.zoned(Time.startOfDay(now)).plusMinutes(readyBy.toLong()).toInstant()
-        while (deadline.epochSecond - now.epochSecond < minutes * 60L) deadline = Time.addDays(1, deadline)
-        return deadline
+        // Wall-clock time, so "ready by 07:00" stays 07:00 on the days the clocks change.
+        var deadline = Time.zoned(now).toLocalDate().atTime(readyBy / 60 % 24, readyBy % 60).atZone(Time.zone)
+        while (deadline.toInstant().epochSecond - now.epochSecond < minutes * 60L) deadline = deadline.plusDays(1)
+        return deadline.toInstant()
     }
 
     /** Cheapest start from now, finishing before the deadline if there is one. */

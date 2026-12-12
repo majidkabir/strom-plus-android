@@ -71,7 +71,10 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     })
 
     private var usage: Map<Slot, Double> = emptyMap()
-    private var lastHoleCheck: Instant? = null
+    /** Changes when the meter or price area changes: a running sync throws away what it fetched for the old one. */
+    @Volatile private var generation = 0
+    /** A sync asked for while one was running: run again when it ends. */
+    @Volatile private var again = false
     private var spot: Map<Slot, Double> = emptyMap()
     private var setup: PriceSetup = PriceSetup()
     private val syncing = Mutex()
@@ -105,7 +108,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         _state.update {
             it.copy(
                 data = EnergyData(usage, spot, setup), meter = settings.meter(), isDemo = false,
-                hasToken = secrets.read(TOKEN) != null, lastSync = settings.lastSync(),
+                // Connected = a token and a chosen meter (a token alone, e.g. "Skip" at the meter list, isn't).
+                hasToken = secrets.read(TOKEN) != null && settings.meter() != null, lastSync = settings.lastSync(),
             )
         }
     }
@@ -131,8 +135,10 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         scope.launch {
             settings.saveSetup(setup)
             if (setup.area != old.area) {
-                spot = emptyMap()
-                sync()
+                generation++
+                spot = cache.loadSeries("spot-${setup.area.code}")
+                publish()
+                sync(force = true)
             }
         }
     }
@@ -161,22 +167,30 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
             loadSaved()
         }
         secrets.write(TOKEN, token.trim())
-        _state.update { it.copy(hasToken = true) }
         return points
     }
 
     fun choose(point: MeteringPoint) = scope.launch {
+        generation++
         if (_state.value.meter?.id != point.id) {
             usage = emptyMap()
             cache.saveSeries(usage, "usage")
         }
         settings.saveMeter(point)
-        _state.update { it.copy(meter = point) }
-        updateSetup { it.copy(area = PriceArea.fromPostcode(point.postcode)) }
+        _state.update { it.copy(meter = point, hasToken = true) }
+        // The price area follows the meter; set here (not through updateSetup's own sync) so one sync fetches it all.
+        val area = PriceArea.fromPostcode(point.postcode)
+        if (setup.area != area) {
+            setup = setup.copy(area = area)
+            spot = cache.loadSeries("spot-${area.code}")
+            settings.saveSetup(setup)
+        }
+        publish()
         sync(force = true)
     }
 
     fun disconnect() = scope.launch {
+        generation++
         secrets.write(TOKEN, null)
         settings.saveMeter(null)
         usage = emptyMap()
@@ -190,7 +204,11 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     /** Fetches what is new. Usage is fetched at most once an hour unless `force` (pull to refresh). */
     suspend fun sync(force: Boolean = false) {
         if (_state.value.isDemo || screenshots) return
-        if (!syncing.tryLock()) return
+        if (!syncing.tryLock()) {
+            // One is running: it may be for an old meter or area, so run once more when it ends.
+            if (force) again = true
+            return
+        }
         try {
             withContext(Dispatchers.IO) {
                 val recent = lastUsageFetch?.let { Instant.now().epochSecond - it.epochSecond < 3600 } ?: false
@@ -200,9 +218,16 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
                     val meter = _state.value.meter
                     if ((force || !recent || usage.isEmpty()) && token != null && meter != null) {
                         val client = Eloverblik(http, token)
+                        val gen = generation
                         _state.update { it.copy(sync = SyncState.Working(SyncState.Step.TARIFFS)) }
-                        val charges = client.charges(meter.id)
-                        if (charges.tariffs.isNotEmpty()) {
+                        // Tariffs failing must not stop the usage: the saved tariffs are used until it works again.
+                        val charges = try {
+                            client.charges(meter.id)
+                        } catch (e: Eloverblik.Failure) {
+                            if (e == Eloverblik.Failure.BadToken) throw e
+                            null
+                        }
+                        if (charges != null && charges.tariffs.isNotEmpty() && gen == generation) {
                             setup = setup.copy(tariffs = charges.tariffs, gridMonthlyExVat = charges.subscriptionsMonthly)
                             settings.saveSetup(setup)
                             publish()
@@ -223,6 +248,10 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
             }
         } finally {
             syncing.unlock()
+        }
+        if (again) {
+            again = false
+            sync(force = true)
         }
     }
 
@@ -246,33 +275,42 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
             if (!Time.instant(last + 1).isBefore(end)) return
         }
         _state.update { it.copy(sync = SyncState.Working(SyncState.Step.PRICES)) }
-        val fresh = energiData.spot(setup.area, from, end)
+        val area = setup.area
+        val fresh = energiData.spot(area, from, end)
+        if (setup.area != area) return
         spot = spot + fresh
         cache.saveSeries(spot, "spot-${setup.area.code}")
         publish()
     }
 
     private suspend fun syncUsage(client: Eloverblik, meter: String) {
+        val gen = generation
         val today = Time.startOfDay(Instant.now())
         // Missing days inside the history are asked for again once a day: a request that failed once
         // (Eloverblik busy or briefly broken) must not leave a hole for good.
-        val holes = lastHoleCheck?.let { Instant.now().epochSecond - it.epochSecond > 20 * 3600 } ?: true
+        val last = settings.lastHoleCheck()
+        val holes = last == null || Instant.now().epochSecond - last.epochSecond > 20 * 3600
         val ranges = UsageGaps.ranges(usage.keys, Time.addDays(-Demo.HISTORY_DAYS, today), today, holes)
         ranges.forEachIndexed { i, (from, to) ->
             _state.update { it.copy(sync = SyncState.Working(SyncState.Step.USAGE, if (ranges.size > 1) i * 100 / ranges.size else null)) }
+            val newest = !to.isBefore(today)
             val part = try {
                 client.usage(meter, from, to)
-            } catch (_: Eloverblik.Failure.Service) {
+            } catch (e: Eloverblik.Failure) {
                 // E.g. a period before you moved in: skip it, keep the rest (a hole is tried again tomorrow).
+                // Only a bad token, or the newest days failing, stops the sync.
+                if (e == Eloverblik.Failure.BadToken || (newest && e !is Eloverblik.Failure.Service)) throw e
                 return@forEachIndexed
             }
+            // Another meter was chosen (or it was disconnected) meanwhile: this is the old one's data.
+            if (gen != generation || _state.value.meter?.id != meter) return
             if (part.isNotEmpty()) {
                 usage = usage + part
                 cache.saveSeries(usage, "usage")
                 publish()
             }
         }
-        if (holes) lastHoleCheck = Instant.now()
+        if (holes) settings.setLastHoleCheck(Instant.now())
     }
 
     private companion object {

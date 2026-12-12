@@ -32,6 +32,7 @@ class Settings(context: Context) {
         val setup = stringPreferencesKey("setup")
         val meter = stringPreferencesKey("meter")
         val lastSync = longPreferencesKey("lastSync")
+        val lastHoleCheck = longPreferencesKey("lastHoleCheck")
         val appliances = stringPreferencesKey("appliances")
         val cars = stringPreferencesKey("cars")
         val assignments = stringPreferencesKey("car.assignments")
@@ -63,6 +64,8 @@ class Settings(context: Context) {
 
     suspend fun lastSync(): Instant? = read { p -> p[K.lastSync]?.let { Instant.ofEpochSecond(it) } }
     suspend fun setLastSync(t: Instant) = store.edit { it[K.lastSync] = t.epochSecond }
+    suspend fun lastHoleCheck(): Instant? = read { p -> p[K.lastHoleCheck]?.let { Instant.ofEpochSecond(it) } }
+    suspend fun setLastHoleCheck(t: Instant) = store.edit { it[K.lastHoleCheck] = t.epochSecond }
 
     val appliances: Flow<List<Appliance>> = store.data.map { p ->
         p[K.appliances]?.let { runCatching { json.decodeFromString(ListSerializer(ApplianceDto.serializer()), it).map { a -> a.core() } }.getOrNull() }

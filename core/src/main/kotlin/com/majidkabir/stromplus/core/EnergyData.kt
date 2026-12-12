@@ -27,9 +27,11 @@ class EnergyData(
     private val noDay = DayPrices(LevelScale(emptyList()), Double.NaN)
 
     fun day(slot: Slot): DayPrices? {
-        val first = slot - Time.quarterOfDay(slot)
+        val start = Time.startOfDay(Time.instant(slot))
+        val first = Time.slot(start)
         val d = days.getOrPut(first) {
-            val prices = (first until first + 96).mapNotNull { price(it) }
+            // The real day: 92 or 100 quarters when the clocks change.
+            val prices = Time.slots(start, Time.addDays(1, start)).mapNotNull { price(it) }
             if (prices.isEmpty()) noDay else DayPrices(LevelScale(prices), prices.average())
         }
         return if (d === noDay) null else d
