@@ -3,7 +3,7 @@ package com.majidkabir.stromplus.ui.usage
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -200,20 +201,35 @@ fun UsageScreen(store: Store) {
             Resolution.MONTH -> Time.localDate(current).year.toString()
             Resolution.YEAR -> stringResource(R.string.all_years)
         }
+        val latest = defaultStart(res, null)
+        fun move(by: Int) {
+            if (by < 0 && back) res.page(current, -1)?.let { pageStart = it }
+            if (by > 0 && forward) next?.let { pageStart = it }
+        }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.alpha(if (res == Resolution.YEAR) 0f else 1f)) {
-                FilledTonalIconButton({ res.page(current, -1)?.let { pageStart = it } }, enabled = back) {
+                FilledTonalIconButton({ move(-1) }, enabled = back) {
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous))
                 }
             }
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                // Back to the latest page after browsing.
+                if (res != Resolution.YEAR && current != latest) {
+                    Text(
+                        stringResource(R.string.today), color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { pageStart = latest }.padding(horizontal = 10.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Box(Modifier.alpha(if (res == Resolution.YEAR) 0f else 1f)) {
-                FilledTonalIconButton({ next?.let { pageStart = it } }, enabled = forward) {
+                FilledTonalIconButton({ move(1) }, enabled = forward) {
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next))
                 }
             }
         }
-        ChartCard(page, res, metric, selected) { selected = it }
+        ChartCard(page, res, metric, selected, { selected = it }) { if (res != Resolution.YEAR) move(it) }
         SummaryCard(page, res, data)
         if (res == Resolution.DAY || res == Resolution.MONTH || res == Resolution.YEAR) {
             ListCard(page, res) { b ->
@@ -237,7 +253,7 @@ private fun bucketLabel(b: Bucket, res: Resolution) = when (res) {
 }
 
 @Composable
-private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit) {
+private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit, swipe: (Int) -> Unit = {}) {
     fun value(b: Bucket) = if (metric == Metric.KWH) b.kWh else b.cost
     val s = page.summary
     val kWh = pick?.kWh ?: s.kWh
@@ -276,7 +292,7 @@ private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Buc
             InfoButton(stringResource(R.string.how_to_read), stringResource(R.string.explain_usage))
         }
         Box {
-            StackedChart(page, res, metric, pick, select, ahead, perDay)
+            StackedChart(page, res, metric, pick, select, ahead, perDay, swipe)
             if (page.buckets.none { it.hasUsage }) {
                 Text(
                     stringResource(R.string.usage_not_in_datahub), Modifier.align(Alignment.Center).padding(12.dp)
@@ -292,7 +308,7 @@ private fun ChartCard(page: PageData, res: Resolution, metric: Metric, pick: Buc
 
 /** Each bar stacked from green (used at the day's cheap hours) to red (dear hours). Touch to read a bar. */
 @Composable
-private fun StackedChart(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit, ahead: List<Bucket>, perDay: Double) {
+private fun StackedChart(page: PageData, res: Resolution, metric: Metric, pick: Bucket?, select: (Bucket?) -> Unit, ahead: List<Bucket>, perDay: Double, swipe: (Int) -> Unit) {
     val measurer = rememberTextMeasurer()
     val s = LocalSurfaces.current
     val ink = MaterialTheme.colorScheme.onSurface
@@ -311,7 +327,24 @@ private fun StackedChart(page: PageData, res: Resolution, metric: Metric, pick: 
                 detectTapGestures { o -> val b = bucketAt(o.x, size.width.toFloat(), 34.dp.toPx()); select(if (b == pick) null else b) }
             }
             .pointerInput(page, metric) {
-                detectDragGestures(onDrag = { c, _ -> select(bucketAt(c.position.x, size.width.toFloat(), 34.dp.toPx())) })
+                // A slow drag moves the selection along the bars; a quick swipe goes to the previous or next page.
+                val tracker = VelocityTracker()
+                var dx = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { tracker.resetTracking(); dx = 0f },
+                    onHorizontalDrag = { c, d ->
+                        dx += d
+                        tracker.addPosition(c.uptimeMillis, c.position)
+                        select(bucketAt(c.position.x, size.width.toFloat(), 34.dp.toPx()))
+                    },
+                    onDragEnd = {
+                        val v = tracker.calculateVelocity().x
+                        if (abs(v) > 900.dp.toPx() && abs(dx) > 48.dp.toPx()) {
+                            select(null)
+                            swipe(if (dx < 0) 1 else -1)
+                        }
+                    },
+                )
             },
     ) {
         val left = 34.dp.toPx()
