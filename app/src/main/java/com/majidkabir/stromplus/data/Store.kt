@@ -1,6 +1,7 @@
 package com.majidkabir.stromplus.data
 
 import android.content.Context
+import com.majidkabir.stromplus.core.UsageGaps
 import com.majidkabir.stromplus.core.Demo
 import com.majidkabir.stromplus.core.EnergyData
 import com.majidkabir.stromplus.core.MeteringPoint
@@ -70,6 +71,7 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     })
 
     private var usage: Map<Slot, Double> = emptyMap()
+    private var lastHoleCheck: Instant? = null
     private var spot: Map<Slot, Double> = emptyMap()
     private var setup: PriceSetup = PriceSetup()
     private val syncing = Mutex()
@@ -252,27 +254,25 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
 
     private suspend fun syncUsage(client: Eloverblik, meter: String) {
         val today = Time.startOfDay(Instant.now())
-        var from = Time.addDays(-Demo.HISTORY_DAYS, today)
-        // DataHub can correct the last few days, so fetch those again.
-        _state.value.data?.latestUsageDay?.let { last -> from = maxOf(from, Time.addDays(-4, last)) }
-        val total = maxOf(1, Time.daysBetween(from, today))
-        var chunk = from
-        while (chunk.isBefore(today)) {
-            val chunkEnd = minOf(Time.addDays(30, chunk), today)
-            val done = Time.daysBetween(from, chunk)
-            _state.update { it.copy(sync = SyncState.Working(SyncState.Step.USAGE, if (total > 40) done * 100 / total else null)) }
+        // Missing days inside the history are asked for again once a day: a request that failed once
+        // (Eloverblik busy or briefly broken) must not leave a hole for good.
+        val holes = lastHoleCheck?.let { Instant.now().epochSecond - it.epochSecond > 20 * 3600 } ?: true
+        val ranges = UsageGaps.ranges(usage.keys, Time.addDays(-Demo.HISTORY_DAYS, today), today, holes)
+        ranges.forEachIndexed { i, (from, to) ->
+            _state.update { it.copy(sync = SyncState.Working(SyncState.Step.USAGE, if (ranges.size > 1) i * 100 / ranges.size else null)) }
             val part = try {
-                client.usage(meter, chunk, chunkEnd)
+                client.usage(meter, from, to)
             } catch (_: Eloverblik.Failure.Service) {
-                // E.g. a period before you moved in: skip it, keep the rest.
-                chunk = chunkEnd
-                continue
+                // E.g. a period before you moved in: skip it, keep the rest (a hole is tried again tomorrow).
+                return@forEachIndexed
             }
-            usage = usage + part
-            cache.saveSeries(usage, "usage")
-            publish()
-            chunk = chunkEnd
+            if (part.isNotEmpty()) {
+                usage = usage + part
+                cache.saveSeries(usage, "usage")
+                publish()
+            }
         }
+        if (holes) lastHoleCheck = Instant.now()
     }
 
     private companion object {
