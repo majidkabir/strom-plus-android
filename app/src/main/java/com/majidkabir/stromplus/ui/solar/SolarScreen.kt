@@ -108,6 +108,7 @@ import com.majidkabir.stromplus.ui.scene.EnergyFlows
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -289,7 +290,7 @@ private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double) {
             Column {
                 Muted(stringResource(R.string.panels_facing, setup.panels, Format.number(setup.kWp, 1) + " kWp", facing))
                 if (s.battery != null) Text(stringResource(R.string.and_a_battery, sizeText(batterySize)), color = Teal, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(Format.krRound(perMonth), color = Palette.saving, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(Format.krRound(perMonth), color = Palette.saving.ink(), fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(stringResource(R.string.less_a_month), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }

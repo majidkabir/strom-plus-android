@@ -63,6 +63,7 @@ import com.majidkabir.stromplus.ui.components.Muted
 import com.majidkabir.stromplus.ui.components.rich
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.launch
 
 /** Error texts the Tesla client needs, in the phone's language. */
@@ -189,12 +190,12 @@ fun TeslaConnect(store: Store, carID: String, close: () -> Unit) {
                 Muted(stringResource(R.string.tesla_pair_note, s.domain), style = MaterialTheme.typography.bodySmall)
                 TextButton(onClick = { open(s.pairingURL) }) { Icon(Icons.Rounded.Key, null, Modifier.size(18.dp)); Spacer(Modifier.size(6.dp)); Text(stringResource(R.string.add_key_tesla_app)) }
                 Button({ act { checkKey() } }, enabled = !busy) { Text(stringResource(R.string.check_the_key)) }
-                if (paired == false) Text(stringResource(R.string.no_key_yet), color = androidx.compose.ui.graphics.Color(0xFFFF9500), style = MaterialTheme.typography.bodySmall)
+                if (paired == false) Text(stringResource(R.string.no_key_yet), color = androidx.compose.ui.graphics.Color(0xFFFF9500).ink(), style = MaterialTheme.typography.bodySmall)
             }
             if (step == 7) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CheckCircle, null, tint = Palette.saving)
-                    Text(stringResource(R.string.tesla_connected), color = Palette.saving, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.tesla_connected), color = Palette.saving.ink(), style = MaterialTheme.typography.bodyMedium)
                 }
                 Button(onClick = close) { Text(stringResource(R.string.done)) }
             }

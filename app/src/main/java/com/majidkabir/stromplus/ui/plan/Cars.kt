@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.automirrored.rounded.Send
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -201,7 +202,7 @@ private fun CarCard(car: Car, plan: Plan?, now: Instant, evcc: Boolean = false) 
 @Composable
 private fun Done(text: String) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     Icon(Icons.Rounded.CheckCircle, null, tint = Palette.saving, modifier = Modifier.size(18.dp))
-    Text(text, color = Palette.saving, style = MaterialTheme.typography.bodyMedium)
+    Text(text, color = Palette.saving.ink(), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
@@ -316,7 +317,7 @@ private fun BatteryCard(car: Car, garage: Garage, now: Instant, message: String?
                 }
                 IconButton(onClick = refresh) { Icon(Icons.Rounded.Refresh, stringResource(R.string.read_battery)) }
             }
-            if (message != null) Text(message, color = Color(0xFFFF9500), style = MaterialTheme.typography.bodySmall)
+            if (message != null) Text(message, color = Color(0xFFFF9500).ink(), style = MaterialTheme.typography.bodySmall)
         } else {
             SliderRow(stringResource(R.string.battery_now), car.batteryPercent, 0.0..100.0, 1.0, "${car.batteryPercent.toInt()} %") {
                 garage.update(car.copy(batteryPercent = it, batteryUpdated = Instant.now()))
@@ -462,7 +463,7 @@ private fun EvccSend(store: Store, car: Car, plan: Plan, data: com.majidkabir.st
         val cost = p?.cost(car.charge.kWh, car.chargeKW, data::price)
         if (p != null && p.start != null && p.end != null && cost != null) {
             Muted(stringResource(R.string.evcc_plan, Format.time(p.start!!), Format.time(p.end!!), Format.kr(cost)), style = MaterialTheme.typography.bodySmall)
-            if (cost - plan.cost >= 0.5) Text(stringResource(R.string.evcc_plan_dearer, Format.kr(cost - plan.cost)), color = Color(0xFFE08600), style = MaterialTheme.typography.bodySmall)
+            if (cost - plan.cost >= 0.5) Text(stringResource(R.string.evcc_plan_dearer, Format.kr(cost - plan.cost)), color = Color(0xFFE08600).ink(), style = MaterialTheme.typography.bodySmall)
         } else {
             Muted(stringResource(R.string.evcc_send_note), style = MaterialTheme.typography.bodySmall)
         }
@@ -474,7 +475,7 @@ private fun EvccSend(store: Store, car: Car, plan: Plan, data: com.majidkabir.st
             }
         }?.mode
         if (mode == "now" || mode == "off") {
-            Text(stringResource(R.string.evcc_mode_note, stringResource(if (mode == "now") R.string.evcc_mode_now else R.string.evcc_mode_off)), color = Color(0xFFE08600), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.evcc_mode_note, stringResource(if (mode == "now") R.string.evcc_mode_now else R.string.evcc_mode_off)), color = Color(0xFFE08600).ink(), style = MaterialTheme.typography.bodySmall)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
@@ -591,9 +592,9 @@ private fun SessionRow(x: ChargeSession, car: Car, cars: List<Car>, garage: Gara
                 }
                 Muted("${Format.kWh(x.kWh)} · ${Format.perKWh(x.price)} · +${car.km(x.kWh).toInt()} km", style = MaterialTheme.typography.bodySmall)
                 if (x.saving >= maxOf(2.0, x.cost * 0.05)) {
-                    Text(stringResource(R.string.from_would_have_been, Format.time(x.bestStart), Format.kr(x.bestCost)), style = MaterialTheme.typography.bodySmall, color = Level.NORMAL.color)
+                    Text(stringResource(R.string.from_would_have_been, Format.time(x.bestStart), Format.kr(x.bestCost)), style = MaterialTheme.typography.bodySmall, color = Level.NORMAL.color.ink())
                 } else {
-                    Text(stringResource(R.string.well_timed), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Palette.saving)
+                    Text(stringResource(R.string.well_timed), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Palette.saving.ink())
                 }
             }
             Text(Format.kr(x.cost), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

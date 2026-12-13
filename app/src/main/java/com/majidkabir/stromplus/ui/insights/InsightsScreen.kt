@@ -91,6 +91,7 @@ import com.majidkabir.stromplus.ui.now.PriceDialFace
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -207,7 +208,7 @@ private fun UsageClock(ins: Insights, size: Dp) {
     Box(Modifier.size(size).semantics { contentDescription = a11y }, contentAlignment = Alignment.Center) {
         PriceDialFace(bars, Instant.now(), Modifier.size(size), compact = true, plain = true, dark = s.dark, muted = s.muted, card = s.card)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(Format.percent(cheap), color = Level.CHEAP.color, fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(Format.percent(cheap), color = Level.CHEAP.color.ink(), fontSize = 21.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Muted(stringResource(R.string.cheap_lower), style = MaterialTheme.typography.labelSmall)
         }
     }
@@ -222,7 +223,7 @@ private fun GoalBar(now: Double, goal: Double) {
         Row {
             Text(rich(stringResource(R.string.now_share, Format.percent(now))), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.weight(1f))
-            Text(rich(stringResource(R.string.with_tips_share, Format.percent(goal))), style = MaterialTheme.typography.bodyMedium, color = Palette.saving)
+            Text(rich(stringResource(R.string.with_tips_share, Format.percent(goal))), style = MaterialTheme.typography.bodyMedium, color = Palette.saving.ink())
         }
         Canvas(Modifier.fillMaxWidth().height(16.dp)) {
             val h = 10.dp.toPx()
@@ -252,7 +253,7 @@ private fun MoneyCard(ins: Insights) {
             BillRow(stringResource(R.string.with_the_tips), ins.monthBest, top, Palette.saving, true)
         }
         if (ins.actionTotal >= 1) {
-            Text(rich(stringResource(R.string.tips_save, Format.krRound(ins.actionTotal), Format.krRound(ins.actionTotal * 12))), color = Palette.saving, style = MaterialTheme.typography.bodyMedium)
+            Text(rich(stringResource(R.string.tips_save, Format.krRound(ins.actionTotal), Format.krRound(ins.actionTotal * 12))), color = Palette.saving.ink(), style = MaterialTheme.typography.bodyMedium)
         }
         for (a in ins.actions) {
             Divider()
@@ -383,7 +384,7 @@ private fun LoadsCard(ins: Insights) {
         if (shown.isEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CheckCircle, null, tint = Palette.saving, modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.nothing_to_move), color = Palette.saving, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.nothing_to_move), color = Palette.saving.ink(), style = MaterialTheme.typography.bodyMedium)
             }
         }
         shown.forEachIndexed { i, e ->
@@ -408,10 +409,10 @@ private fun LoadRow(e: LoadEvent) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(Format.shortDay(Time.instant(e.start)) + " · " + Format.span(e.start, e.end), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             Muted("$title · ${Format.kWh(e.kWh)} · ${Format.krWhole(e.cost)}", style = MaterialTheme.typography.bodySmall)
-            Text(stringResource(R.string.from_time_cost, Format.time(e.bestStart), Format.krWhole(e.bestCost)), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Palette.saving)
+            Text(stringResource(R.string.from_time_cost, Format.time(e.bestStart), Format.krWhole(e.bestCost)), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, color = Palette.saving.ink())
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(if (e.saving >= 10) Format.krRound(e.saving) else Format.kr(e.saving), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Palette.saving)
+            Text(if (e.saving >= 10) Format.krRound(e.saving) else Format.kr(e.saving), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = Palette.saving.ink())
             Muted(stringResource(R.string.to_save), style = MaterialTheme.typography.labelSmall)
         }
     }

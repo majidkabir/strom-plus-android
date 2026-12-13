@@ -95,6 +95,7 @@ import com.majidkabir.stromplus.ui.relativeDay
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -245,7 +246,7 @@ private fun ApplianceRow(a: Appliance, plan: Plan?, now: Instant, reminder: Inst
                         withStyle(SpanStyle(color = muted)) { append(detail) }
                         if (saveText != null) {
                             withStyle(SpanStyle(color = muted)) { append(" · ") }
-                            withStyle(SpanStyle(color = Palette.saving, fontWeight = FontWeight.Bold)) { append(saveText) }
+                            withStyle(SpanStyle(color = Palette.saving.ink(), fontWeight = FontWeight.Bold)) { append(saveText) }
                         }
                     },
                     style = MaterialTheme.typography.bodySmall,

@@ -103,6 +103,7 @@ import com.majidkabir.stromplus.ui.relativeDay
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -309,7 +310,7 @@ private fun PriceClock(
             Column(Modifier.widthIn(max = 110.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Muted(if (shown != null) Format.span(shown, shown + 1) else stringResource(R.string.now), style = MaterialTheme.typography.labelMedium)
                 Text(
-                    Format.number(parts.total, 2), color = level.color, fontSize = 44.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                    Format.number(parts.total, 2), color = level.color.ink(), fontSize = 44.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                 )
                 Muted("kr/kWh", style = MaterialTheme.typography.labelMedium)

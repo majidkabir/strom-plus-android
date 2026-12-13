@@ -83,6 +83,7 @@ import com.majidkabir.stromplus.ui.components.Divider
 import com.majidkabir.stromplus.ui.components.Muted
 import com.majidkabir.stromplus.ui.components.Page
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.launch
 import java.time.Instant
 import kotlin.math.abs
@@ -376,7 +377,7 @@ fun Onboarding(store: Store, close: () -> Unit) {
                 failure?.let {
                     androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Rounded.Warning, null, tint = Color(0xFFFF9500), modifier = Modifier.size(18.dp))
-                        Text(it, color = Color(0xFFFF9500), style = MaterialTheme.typography.bodyMedium)
+                        Text(it, color = Color(0xFFFF9500).ink(), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 Muted(stringResource(R.string.without_token), style = MaterialTheme.typography.bodySmall)

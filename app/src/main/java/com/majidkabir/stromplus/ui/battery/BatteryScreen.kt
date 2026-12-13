@@ -98,6 +98,7 @@ import com.majidkabir.stromplus.ui.scene.EnergyFlows
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -203,7 +204,7 @@ private fun Hero(s: BatteryStudy, size: Double, setSize: (Double) -> Unit) {
             BatteryGlyph(size / (Battery.sizes.last()), sizeText(size), Modifier.size(92.dp, 48.dp))
             Column {
                 Muted(stringResource(R.string.with_a_battery, sizeText(size)))
-                Text(Format.krRound(perMonth), color = Palette.saving, fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(Format.krRound(perMonth), color = Palette.saving.ink(), fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(stringResource(R.string.less_a_month), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
             }
         }
@@ -373,7 +374,7 @@ private fun DayCard(d: BatteryDay, size: Double, best: Int?, index: Int, count: 
             if (best != null && best != index) {
                 Text(
                     stringResource(R.string.best_day), Modifier.clip(CircleShape).background(Color(0xFFFF9500).copy(alpha = 0.12f)).clickable { go(best) }.padding(horizontal = 8.dp, vertical = 3.dp),
-                    color = Color(0xFFFF9500), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFFF9500).ink(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                 )
             }
         }

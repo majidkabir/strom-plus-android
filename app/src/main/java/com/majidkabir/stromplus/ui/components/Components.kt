@@ -62,6 +62,7 @@ import com.majidkabir.stromplus.ui.Format
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import com.majidkabir.stromplus.ui.theme.Palette
 import com.majidkabir.stromplus.ui.theme.color
+import com.majidkabir.stromplus.ui.theme.ink
 
 /** The rounded panel every section sits on. */
 @Composable
@@ -140,7 +141,7 @@ fun LevelChip(level: Level) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Icon(levelIcon(level), null, tint = level.color, modifier = Modifier.size(16.dp))
-        Text(levelLabel(level), color = level.color, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+        Text(levelLabel(level), color = level.color.ink(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     }
 }
 
