@@ -272,7 +272,7 @@ private fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>, us
                 }
                 close()
             }
-            val outline = path(roof.outline)
+            val outline = Path().apply { roof.outlines.forEach { addPath(path(it)) } }
             if (roof.photoPath.isEmpty()) drawPath(outline, Color(0xFF8C8C8C))
             roof.usable.forEachIndexed { k, side ->
                 side.quads.forEachIndexed { n, q ->

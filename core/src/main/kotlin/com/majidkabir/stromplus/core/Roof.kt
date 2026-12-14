@@ -9,8 +9,8 @@ import java.time.Instant
  * Same rules as the iOS app's Roof.swift.
  */
 data class Roof(
-    /** Building corners as fractions of the photo (0..1 from the top left). */
-    val outline: List<List<Double>>,
+    /** Every part of the house: corners as fractions of the photo (0..1 from the top left), the main part first. */
+    val outlines: List<List<List<Double>>>,
     /** EPSG:25832 metres: minx, miny, maxx, maxy. */
     val photoBbox: List<Double>,
     /** Path on api.stromplus.dk (empty in demo mode). */
