@@ -38,9 +38,15 @@ class RoofTest {
     fun suggestsBestSidesUpToTheYearlyUse() {
         val r = RoofCheck.assess(roof, sun, 0.14, now)
         val small = RoofCheck.suggest(roof, r, yearlyUse = 1000.0)!!
-        assertEquals(listOf(1), small.sides) // the south side alone covers it
-        assertEquals(24, small.panels)
+        assertEquals(listOf(1), small.sides) // a few panels on the south side cover it
+        assertEquals(RoofCheck.MIN_PANELS, small.panels)
         assertEquals(0.0, small.groups[0].azimuth, 1e-9)
+        val south = r[1].kWhPerPanel!!
+        val mid = RoofCheck.suggest(roof, r, yearlyUse = south * 24 + 1000)!!
+        assertEquals(listOf(1, 2), mid.sides) // south full, then only what the west side must add
+        assertEquals(24, mid.groups[0].panels)
+        assertEquals(Math.ceil(1000 / r[2].kWhPerPanel!!).toInt(), mid.groups[1].panels)
+        assertTrue(!mid.everyGoodSide)
         val big = RoofCheck.suggest(roof, r, yearlyUse = 100_000.0)!!
         assertEquals(listOf(1, 2), big.sides) // south, then west; never north
         assertTrue(big.everyGoodSide)

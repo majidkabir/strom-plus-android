@@ -113,7 +113,9 @@ fun RoofCard(store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, year
         when {
             r != null -> {
                 val colors = sideColors(r, suggestion)
-                RoofPicture(r, photo, colors)
+                // How many of each side's panels the suggestion uses (all of them when it isn't in it, drawn grey).
+                val used = r.usable.map { it.panels }.toMutableList().also { u -> suggestion?.let { s -> s.sides.zip(s.counts).forEach { (k, n) -> u[k] = n } } }
+                RoofPicture(r, photo, colors, used)
                 if (r.usable.isEmpty()) {
                     Muted(stringResource(R.string.roof_no_room))
                 } else {
@@ -251,7 +253,7 @@ private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?) {
 
 /** The aerial photo with the building's outline and every panel that fits, coloured by side. */
 @Composable
-private fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>) {
+private fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>, used: List<Int>) {
     val label = stringResource(R.string.roof_photo_label, Format.number(roof.usable.sumOf { it.panels }.toDouble()))
     Box(
         Modifier.fillMaxWidth().aspectRatio(roof.aspect.toFloat()).clip(RoundedCornerShape(12.dp))
@@ -273,9 +275,10 @@ private fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>) {
             val outline = path(roof.outline)
             if (roof.photoPath.isEmpty()) drawPath(outline, Color(0xFF8C8C8C))
             roof.usable.forEachIndexed { k, side ->
-                for (q in side.quads) if (q.size == 4) {
+                side.quads.forEachIndexed { n, q ->
+                    if (q.size != 4) return@forEachIndexed
                     val p = path(q)
-                    drawPath(p, colors[k].copy(alpha = 0.85f))
+                    drawPath(p, (if (n < used[k]) colors[k] else Color.Gray).copy(alpha = 0.85f))
                     drawPath(p, Color.Black.copy(alpha = 0.45f), style = Stroke(width = 0.6.dp.toPx()))
                 }
             }

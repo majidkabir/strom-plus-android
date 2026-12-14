@@ -113,6 +113,8 @@ object RoofCheck {
     data class Suggestion(
         /** Indexes into roof.usable, in the order the groups use them. */
         val sides: List<Int>,
+        /** Panels used on each of those sides. */
+        val counts: List<Int>,
         val groups: List<PanelGroup>,
         /** kWh a year, when the sun is known. */
         val kWh: Double?,
@@ -123,35 +125,50 @@ object RoofCheck {
         val kWp: Double get() = groups.sumOf { it.kWp }
     }
 
+    /** The fewest panels a suggestion asks for. */
+    const val MIN_PANELS = 6
+
     /**
-     * The sides worth panels, best first, added while the panels make less than your own use in a year. Since 2024
-     * surplus is only sold at the spot price minus a fee, so panels beyond your own use pay back slowest. At most four
-     * groups (the page's limit).
+     * The sides worth panels, best first, until the panels make about your own use in a year: the last side gets only
+     * the panels needed (at least [MIN_PANELS] in all). Since 2024 surplus is only sold at the spot price minus a fee,
+     * so panels beyond your own use pay back slowest. At most four groups (the page's limit).
      */
     fun suggest(roof: Roof, rated: List<Assessment>, yearlyUse: Double?): Suggestion? {
         val sides = roof.usable
         val worth = rated.filter { it.rating != Rating.POOR }.sortedByDescending { it.share }
         if (worth.isEmpty()) return null
         val picked = mutableListOf<Int>()
+        val counts = mutableListOf<Int>()
         val groups = mutableListOf<PanelGroup>()
         var kWh = 0.0
         var known = true
+        var trimmed = false
         for (a in worth) {
             val side = sides[a.side]
             val dirs = directions(side)
             if (groups.size + dirs.size > 4) break
-            if (yearlyUse != null && yearlyUse > 0 && picked.isNotEmpty() && known && kWh >= yearlyUse) break
+            val per = a.kWhPerPanel
+            val use = yearlyUse
+            var n = side.panels
+            if (use != null && use > 0 && per != null && per > 0 && known) {
+                if (picked.isNotEmpty() && kWh >= use) break
+                val need = Math.ceil((use - kWh) / per).toInt()
+                val have = groups.sumOf { it.panels }
+                n = minOf(side.panels, maxOf(need, MIN_PANELS - have, 1))
+                if (n < side.panels) trimmed = true
+            }
             picked.add(a.side)
-            var left = side.panels
-            dirs.forEachIndexed { n, d ->
-                val count = if (n == dirs.size - 1) left else Math.floor(side.panels * d.share).toInt()
+            counts.add(n)
+            var left = n
+            dirs.forEachIndexed { k, d ->
+                val count = if (k == dirs.size - 1) left else Math.floor(n * d.share).toInt()
                 left -= count
                 if (count > 0) groups.add(PanelGroup(panels = count, wattPeak = roof.panelWatt, azimuth = d.azimuth, tilt = Math.rint(d.tilt)))
             }
-            val k = a.kWhPerPanel
-            if (k != null) kWh += k * side.panels else known = false
+            if (per != null) kWh += per * n else known = false
+            if (trimmed) break
         }
         if (groups.isEmpty()) return null
-        return Suggestion(picked, groups, if (known) kWh else null, picked.size == worth.size)
+        return Suggestion(picked, counts, groups, if (known) kWh else null, picked.size == worth.size && !trimmed)
     }
 }
