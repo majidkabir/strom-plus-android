@@ -12,6 +12,8 @@ class EnergyData(
     /** Day-ahead price in DKK per MWh per slot. */
     val spot: Map<Slot, Double>,
     val setup: PriceSetup,
+    /** kWh your own panels sent to the grid per slot (empty without panels, or when DataHub doesn't show it). */
+    val sold: Map<Slot, Double> = emptyMap(),
 ) {
     val pricer = Pricer(setup)
 

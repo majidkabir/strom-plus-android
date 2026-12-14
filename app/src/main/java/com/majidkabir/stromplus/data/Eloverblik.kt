@@ -59,18 +59,27 @@ class Eloverblik(private val http: HttpClient, refreshToken: String) {
         return points
     }
 
-    /** kWh per slot. Hourly readings are spread evenly over their four quarters. */
-    suspend fun usage(meter: String, from: Instant, to: Instant): Map<Slot, Double> {
+    /** kWh per slot: what you bought (consumption) and what went to the grid (production series on the same meter). */
+    class Series(val bought: Map<Slot, Double>, val sold: Map<Slot, Double>)
+
+    /** kWh you bought per slot. Hourly readings are spread evenly over their four quarters. */
+    suspend fun usage(meter: String, from: Instant, to: Instant): Map<Slot, Double> = series(meter, from, to).bought
+
+    /**
+     * Both directions. On a consumption meter, a production series (A01) is power from your own panels sent to the
+     * grid; on a "supply to grid" point every series is.
+     */
+    suspend fun series(meter: String, from: Instant, to: Instant, allSold: Boolean = false): Series {
         val path = "meterdata/gettimeseries/${DAY.format(from)}/${DAY.format(to)}/Actual"
-        val out = HashMap<Slot, Double>()
+        val bought = HashMap<Slot, Double>()
+        val sold = HashMap<Slot, Double>()
         for (result in call(path, body(meter)).arr("result")) {
             val r = result as? JsonObject ?: continue
             check(r)
             val doc = r["MyEnergyData_MarketDocument"] as? JsonObject ?: continue
             for (series in doc.arr("TimeSeries")) {
                 val s = series as? JsonObject ?: continue
-                // A01 is production (solar); this app is about what you buy.
-                if (s.str("businessType") == "A01") continue
+                val isSold = allSold || s.str("businessType") == "A01"
                 for (period in s.arr("Period")) {
                     val p = period as? JsonObject ?: continue
                     val step = when (p.str("resolution")) {
@@ -87,12 +96,29 @@ class Eloverblik(private val http: HttpClient, refreshToken: String) {
                         // A02 means "not available".
                         if (pt.str("out_Quantity.quality") == "A02") continue
                         val slot = first + (pos - 1) * step
-                        for (x in slot until slot + step) out[x] = qty / step
+                        for (x in slot until slot + step) {
+                            if (isSold) sold[x] = (sold[x] ?: 0.0) + qty / step else bought[x] = qty / step
+                        }
                     }
                 }
             }
         }
-        return out
+        return Series(bought, sold)
+    }
+
+    /** The point under your meter that counts power your panels send to the grid, if DataHub has one. */
+    suspend fun gridPoint(meter: String): String? {
+        for (row in call("meteringpoints/meteringpoints?includeAll=true", null).arr("result")) {
+            val o = row as? JsonObject ?: continue
+            if (o.str("meteringPointId") == meter) {
+                for (kid in o.arr("childMeteringPoints")) {
+                    val k = kid as? JsonObject ?: continue
+                    if (k.str("typeOfMP") in TO_GRID) k.str("meteringPointId")?.let { return it }
+                }
+            }
+            if (o.str("parentMeteringPointId") == meter && o.str("typeOfMP") in TO_GRID) o.str("meteringPointId")?.let { return it }
+        }
+        return null
     }
 
     suspend fun charges(meter: String): Charges {
@@ -206,6 +232,9 @@ class Eloverblik(private val http: HttpClient, refreshToken: String) {
         fun looksLikeToken(text: String): Boolean =
             text.startsWith("eyJ") && text.length in 100..8000 && text.count { it == '.' } == 2 && text.all { it.isLetterOrDigit() || it in "-_." }
         private val DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(Time.zone)
+
+        /** Metering points that count power sent to the grid: D06 "leveret til net", D04 surplus production (group 6). */
+        val TO_GRID = setOf("D06", "D04")
 
         private fun body(meter: String) = """{"meteringPoints":{"meteringPoint":["$meter"]}}"""
 

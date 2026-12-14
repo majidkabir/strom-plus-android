@@ -12,6 +12,7 @@ import com.majidkabir.stromplus.core.Time
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,6 +72,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     })
 
     private var usage: Map<Slot, Double> = emptyMap()
+    /** kWh your own panels sent to the grid, per slot. */
+    private var sold: Map<Slot, Double> = emptyMap()
     /** Changes when the meter or price area changes: a running sync throws away what it fetched for the old one. */
     @Volatile private var generation = 0
     /** A sync asked for while one was running: run again when it ends. */
@@ -104,10 +107,11 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     private suspend fun loadSaved() {
         setup = settings.setup()
         usage = cache.loadSeries("usage")
+        sold = cache.loadSeries("sold")
         spot = cache.loadSeries("spot-${setup.area.code}")
         _state.update {
             it.copy(
-                data = EnergyData(usage, spot, setup), meter = settings.meter(), isDemo = false,
+                data = EnergyData(usage, spot, setup, sold), meter = settings.meter(), isDemo = false,
                 // Connected = a token and a chosen meter (a token alone, e.g. "Skip" at the meter list, isn't).
                 hasToken = secrets.read(TOKEN) != null && settings.meter() != null, lastSync = settings.lastSync(),
             )
@@ -117,12 +121,13 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
     private fun loadDemo() {
         val d = Demo.data()
         usage = d.usage
+        sold = emptyMap()
         spot = d.spot
         setup = d.setup
         _state.update { it.copy(data = EnergyData(usage, spot, setup), meter = d.meter, isDemo = true, hasToken = true, lastSync = Instant.now(), sync = SyncState.Idle) }
     }
 
-    private fun publish() = _state.update { it.copy(data = EnergyData(usage, spot, setup)) }
+    private fun publish() = _state.update { it.copy(data = EnergyData(usage, spot, setup, sold)) }
 
     // Settings that change prices
 
@@ -175,6 +180,9 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         if (_state.value.meter?.id != point.id) {
             usage = emptyMap()
             cache.saveSeries(usage, "usage")
+            sold = emptyMap()
+            cache.saveSeries(sold, "sold")
+            settings.saveGridPoint(null)
         }
         settings.saveMeter(point)
         _state.update { it.copy(meter = point, hasToken = true) }
@@ -195,6 +203,9 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         settings.saveMeter(null)
         usage = emptyMap()
         cache.saveSeries(usage, "usage")
+        sold = emptyMap()
+        cache.saveSeries(sold, "sold")
+        settings.saveGridPoint(null)
         _state.update { it.copy(hasToken = false, meter = null) }
         publish()
     }
@@ -294,8 +305,8 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
         ranges.forEachIndexed { i, (from, to) ->
             _state.update { it.copy(sync = SyncState.Working(SyncState.Step.USAGE, if (ranges.size > 1) i * 100 / ranges.size else null)) }
             val newest = !to.isBefore(today)
-            val part = try {
-                client.usage(meter, from, to)
+            val both = try {
+                client.series(meter, from, to)
             } catch (e: Eloverblik.Failure) {
                 // E.g. a period before you moved in: skip it, keep the rest (a hole is tried again tomorrow).
                 // Only a bad token, or the newest days failing, stops the sync.
@@ -304,6 +315,11 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
             }
             // Another meter was chosen (or it was disconnected) meanwhile: this is the old one's data.
             if (gen != generation || _state.value.meter?.id != meter) return
+            val part = both.bought
+            if (both.sold.isNotEmpty()) {
+                sold = sold + both.sold
+                cache.saveSeries(sold, "sold")
+            }
             if (part.isNotEmpty()) {
                 usage = usage + part
                 cache.saveSeries(usage, "usage")
@@ -311,6 +327,29 @@ class Store(private val context: Context, private val scope: CoroutineScope) {
             }
         }
         if (holes) settings.setLastHoleCheck(Instant.now())
+        syncSold(client, meter, gen)
+    }
+
+    /**
+     * Power sent to the grid, from the meter's own "supply to grid" point when DataHub has one (households with
+     * panels). Looked for once a week; never stops the rest of the sync.
+     */
+    private suspend fun syncSold(client: Eloverblik, meter: String, gen: Int) {
+        var (point, checked) = settings.gridPoint()
+        if (checked == null || Instant.now().epochSecond - checked.epochSecond > 7 * 86400) {
+            point = try { client.gridPoint(meter) ?: "" } catch (e: CancellationException) { throw e } catch (e: Exception) { return }
+            settings.saveGridPoint(point)
+        }
+        if (point.isNullOrEmpty()) return
+        val today = Time.startOfDay(Instant.now())
+        for ((from, to) in UsageGaps.ranges(sold.keys, Time.addDays(-370, today), today, true)) {
+            val part = try { client.series(point, from, to, allSold = true).sold } catch (e: CancellationException) { throw e } catch (e: Exception) { continue }
+            if (gen != generation || _state.value.meter?.id != meter) return
+            if (part.isEmpty()) continue
+            sold = sold + part
+            cache.saveSeries(sold, "sold")
+            publish()
+        }
     }
 
     private companion object {

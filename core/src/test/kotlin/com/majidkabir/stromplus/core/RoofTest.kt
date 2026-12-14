@@ -63,4 +63,16 @@ class RoofTest {
         assertEquals(21, s.panels)
         assertEquals(listOf(10.0, 10.0), s.groups.map { it.tilt })
     }
+
+    @Test
+    fun sidesWithYourPanelsGetNoNewOnes() {
+        val r = RoofCheck.assess(roof, sun, 0.14, now)
+        val own = OwnPanels().with(roof.sides[1], 12)
+        assertEquals(12, own.total)
+        assertEquals(12, own.on(roof.sides[1]))
+        val s = RoofCheck.suggest(roof, r, yearlyUse = 100_000.0, own = own)!!
+        assertEquals(listOf(2), s.sides) // south has yours: only west is offered
+        assertEquals(0, own.with(roof.sides[1], 0).total)
+        assertEquals("S-180-38-8", roof.sides[1].key) // same key as the iOS app
+    }
 }
