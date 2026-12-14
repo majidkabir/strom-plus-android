@@ -224,7 +224,7 @@ fun SettingsScreen(store: Store, onboarding: Boolean, setOnboarding: (Boolean) -
             Divider(16)
             Action("eloverblik.dk", Icons.Rounded.Language) { open(context, "https://eloverblik.dk") }
             Divider(16)
-            Action(stringResource(R.string.privacy_policy), Icons.Rounded.PanTool) { open(context, "https://majidkabir.github.io/strom/privacy.html") }
+            Action(stringResource(R.string.privacy_policy), Icons.Rounded.PanTool) { open(context, "https://stromplus.dk/privacy") }
             Divider(16)
             val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
             InfoRow(stringResource(R.string.version), version)
