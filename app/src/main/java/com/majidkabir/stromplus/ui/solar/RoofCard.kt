@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
@@ -224,30 +225,45 @@ private fun SuggestionBox(roof: Roof, s: RoofCheck.Suggestion, setup: SolarSetup
 
 @Composable
 private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(16.dp).clip(RoundedCornerShape(3.dp)).background(color))
+    // Very large text: the figures go under the name instead of beside it.
+    val stacked = LocalDensity.current.fontScale >= 1.6f
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically) {
+        Box(Modifier.padding(top = if (stacked) 4.dp else 0.dp).size(16.dp).clip(RoundedCornerShape(3.dp)).background(color))
         Spacer(Modifier.size(10.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                if (side.isFlat) stringResource(R.string.roof_flat) else stringResource(R.string.roof_facing, compassNameOf(side.fromSouth), Format.number(side.tilt)),
-                style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-            )
-            Muted(stringResource(R.string.roof_room_side, Format.number(side.panels.toDouble()), Format.number(side.areaM2)), style = MaterialTheme.typography.bodySmall)
-        }
-        if (a != null) {
-            Spacer(Modifier.size(8.dp))
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                a.kWhPerPanel?.let {
-                    Text(Format.number(it) + " kWh", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Muted(stringResource(R.string.roof_per_panel_year), style = MaterialTheme.typography.labelSmall)
-                }
-                when (a.rating) {
-                    RoofCheck.Rating.GOOD -> Text(stringResource(R.string.roof_good), color = Palette.saving.ink(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    RoofCheck.Rating.OK -> Text(stringResource(R.string.roof_fair), color = Palette.sun.ink(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    RoofCheck.Rating.POOR -> Muted(stringResource(R.string.roof_not_worth), style = MaterialTheme.typography.labelMedium)
-                }
+        if (stacked) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SideNames(side)
+                if (a != null) SideFigures(a, Alignment.Start)
+            }
+        } else {
+            Column(Modifier.weight(1f)) { SideNames(side) }
+            if (a != null) {
+                Spacer(Modifier.size(8.dp))
+                SideFigures(a, Alignment.End)
             }
         }
+    }
+}
+
+@Composable
+private fun SideNames(side: Roof.Side) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text(
+        if (side.isFlat) stringResource(R.string.roof_flat) else stringResource(R.string.roof_facing, compassNameOf(side.fromSouth), Format.number(side.tilt)),
+        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+    )
+    Muted(stringResource(R.string.roof_room_side, Format.number(side.panels.toDouble()), Format.number(side.areaM2)), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun SideFigures(a: RoofCheck.Assessment, align: Alignment.Horizontal) = Column(horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    a.kWhPerPanel?.let {
+        Text(Format.number(it) + " kWh", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Muted(stringResource(R.string.roof_per_panel_year), style = MaterialTheme.typography.labelSmall)
+    }
+    when (a.rating) {
+        RoofCheck.Rating.GOOD -> Text(stringResource(R.string.roof_good), color = Palette.saving.ink(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        RoofCheck.Rating.OK -> Text(stringResource(R.string.roof_fair), color = Palette.sun.ink(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        RoofCheck.Rating.POOR -> Muted(stringResource(R.string.roof_not_worth), style = MaterialTheme.typography.labelMedium)
     }
 }
 
