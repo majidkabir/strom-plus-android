@@ -33,13 +33,13 @@ object RoofData {
         val latitude: Double = 0.0,
         val longitude: Double = 0.0,
     ) {
-        @Serializable class Building(val outline: List<List<Double>>, val area_m2: Double = 0.0)
+        @Serializable class Building(val outline: List<List<Double>>, val outlines: List<List<List<Double>>> = emptyList(), val area_m2: Double = 0.0)
         @Serializable class Photo(val bbox: List<Double>, val path: String, val width_m: Double = 0.0)
         @Serializable class Panel(val width_m: Double, val height_m: Double, val watt: Double)
         @Serializable class Side(val facing: String, val azimuth: Double? = null, val tilt: Double, val area_m2: Double, val panels: Int, val quads: List<List<List<Double>>>)
 
         fun roof(lat: Double, lon: Double) = Roof(
-            building.outline, photo.bbox, photo.path, panel.watt,
+            building.outlines.ifEmpty { listOf(building.outline) }, photo.bbox, photo.path, panel.watt,
             sides.map { Roof.Side(it.facing, it.azimuth, it.tilt, it.area_m2, it.panels, it.quads) }, lat, lon,
         )
     }
