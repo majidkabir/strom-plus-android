@@ -138,6 +138,7 @@ private fun compassIndex(azimuth: Double): Int {
     return (c / 45).roundToInt() % 8
 }
 @Composable private fun compassName(azimuth: Double) = stringResource(compassNames[compassIndex(azimuth)])
+@Composable internal fun compassNameOf(azimuth: Double) = compassName(azimuth)
 @Composable private fun compassShort(azimuth: Double) = stringResource(compassShort[compassIndex(azimuth)])
 
 private fun angleGap(a: Double, b: Double): Double {
@@ -243,6 +244,11 @@ fun SolarScreen(store: Store, back: () -> Unit) {
             }
             problem != null -> Card { EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.no_sun_data), problem!!) }
             data == null || data.usage.isEmpty() -> Card { EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.nothing_to_replay), stringResource(R.string.solar_connect)) }
+        }
+        if (s != null && s.hasPlace) {
+            // kWh used in a year, from the replayed months (null with less than a month).
+            val yearlyUse = if (inputs.size >= 30) inputs.sumOf { d -> d.use.sum() } / inputs.size * 365 else null
+            RoofCard(store, s, state.isDemo, sun, yearlyUse, ::update)
         }
         if (s != null) PanelsCard(store, s, group, { selected = it }, ::update)
         if (st != null && st.total.days > 0 && s != null) {
