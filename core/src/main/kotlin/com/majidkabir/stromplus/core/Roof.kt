@@ -5,7 +5,8 @@ import java.time.Instant
 /**
  * The roof of your home, measured: Strøm+'s own server (api.stromplus.dk) finds the building at the home's pin on
  * GeoDanmark's map and fits the national laser heights (Danmarks Højdemodel, 0.4 m) to it, giving each side of the
- * roof, which way it faces, its tilt, and how many panels fit with 30 cm kept free along its edges.
+ * roof, which way it faces, its tilt, and how many of today's panels fit in a tidy block with 40 cm kept free along
+ * its edges and around skylights. It also says whether BBR has a solar plant registered on the house.
  * Same rules as the iOS app's Roof.swift.
  */
 data class Roof(
@@ -19,7 +20,18 @@ data class Roof(
     val sides: List<Side>,
     val latitude: Double = 0.0,
     val longitude: Double = 0.0,
+    val panelWidth: Double = 1.134,
+    val panelHeight: Double = 1.722,
+    /** Kept free along every edge of a side (metres). */
+    val edgeM: Double = 0.4,
+    /** Solar plants BBR (the national building register) has on the house. */
+    val solar: Registered? = null,
+    /** The server's way of measuring; an older one on the phone is fetched again. */
+    val version: Int = 1,
 ) {
+    /** What the owner or installer reported to BBR. */
+    data class Registered(val plants: Int, val kw: Double?, val areaM2: Double?, val year: Int?)
+
     data class Side(
         /** Compass point the side faces ("S", "WSW"), or "flat". */
         val facing: String,
@@ -32,6 +44,8 @@ data class Roof(
         val quads: List<List<List<Double>>>,
     ) {
         val isFlat: Boolean get() = azimuth == null
+        /** Names this side across fetches of the same roof (for "your panels are here"). Same as iOS. */
+        val key: String get() = "$facing-${Math.round(azimuth ?: -1.0)}-${Math.round(tilt)}-${Math.round(areaM2 / 5)}"
         /** Strøm+'s own convention: degrees from south, west positive. */
         val fromSouth: Double
             get() {
@@ -45,11 +59,32 @@ data class Roof(
 
     /** Sides with room for at least one panel, biggest first. */
     val usable: List<Side> get() = sides.filter { it.panels > 0 }
+    /** Sides big enough to hold panels of any kind (where yours can be), biggest first. */
+    val roofSides: List<Side> get() = sides.filter { it.areaM2 >= 4 }.sortedByDescending { it.areaM2 }
+    val edgeCm: Int get() = Math.round(edgeM * 100).toInt()
     val aspect: Double get() = if (photoBbox.size == 4 && photoBbox[3] > photoBbox[1]) (photoBbox[2] - photoBbox[0]) / (photoBbox[3] - photoBbox[1]) else 1.0
     fun isFor(lat: Double, lon: Double) = kotlin.math.abs(latitude - lat) < 1e-5 && kotlin.math.abs(longitude - lon) < 1e-5
 }
 
+/**
+ * Panels already on the roof, as you tell the app (how many on each side). New panels are only suggested on the
+ * sides without any: mixing new panels into an old row rarely pays, and the old ones need their place.
+ */
+data class OwnPanels(
+    /** Side key -> panels there. */
+    val perSide: Map<String, Int> = emptyMap(),
+    /** You said there are none (a BBR registration can be old or wrong). */
+    val none: Boolean = false,
+) {
+    val total: Int get() = perSide.values.sum()
+    fun on(side: Roof.Side): Int = perSide[side.key] ?: 0
+    fun with(side: Roof.Side, n: Int): OwnPanels = copy(perSide = if (n > 0) perSide + (side.key to n) else perSide - side.key)
+}
+
 object RoofCheck {
+    /** The server's current way of measuring (40 cm edges, blocks, skylights, BBR's solar plants). */
+    const val CURRENT = 4
+
     enum class Rating { GOOD, OK, POOR }
 
     data class Assessment(
@@ -133,9 +168,9 @@ object RoofCheck {
      * the panels needed (at least [MIN_PANELS] in all). Since 2024 surplus is only sold at the spot price minus a fee,
      * so panels beyond your own use pay back slowest. At most four groups (the page's limit).
      */
-    fun suggest(roof: Roof, rated: List<Assessment>, yearlyUse: Double?): Suggestion? {
+    fun suggest(roof: Roof, rated: List<Assessment>, yearlyUse: Double?, own: OwnPanels = OwnPanels()): Suggestion? {
         val sides = roof.usable
-        val worth = rated.filter { it.rating != Rating.POOR }.sortedByDescending { it.share }
+        val worth = rated.filter { it.rating != Rating.POOR && own.on(sides[it.side]) == 0 }.sortedByDescending { it.share }
         if (worth.isEmpty()) return null
         val picked = mutableListOf<Int>()
         val counts = mutableListOf<Int>()

@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.majidkabir.stromplus.R
+import com.majidkabir.stromplus.core.OwnPanels
 import com.majidkabir.stromplus.core.Roof
 import com.majidkabir.stromplus.core.RoofCheck
 import com.majidkabir.stromplus.core.SolarSetup
@@ -77,7 +78,13 @@ import kotlinx.coroutines.withContext
  * Same as the iOS app's RoofCard.
  */
 @Composable
-fun RoofCard(store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, yearlyUse: Double?, update: (SolarSetup) -> Unit) {
+fun RoofCard(
+    store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, yearlyUse: Double?, update: (SolarSetup) -> Unit,
+    /** Panels already on the roof: those sides get no new ones. */
+    own: OwnPanels = OwnPanels(),
+    /** Tells the page which roof was measured (for "Your solar panels"). */
+    onRoof: (Roof) -> Unit = {},
+) {
     val context = LocalContext.current
     val lat = setup.latitude ?: return
     val lon = setup.longitude ?: return
@@ -94,17 +101,18 @@ fun RoofCard(store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, year
         try {
             val r = RoofData.fetch(context, store.http, demo, lat, lon)
             roof = r
+            onRoof(r)
             photo = RoofData.photo(context, store.http, r)
         } catch (e: RoofData.Problem) {
             roof = null
             problem = e.failure
         }
     }
-    LaunchedEffect(roof, sun?.count, setup.losses, yearlyUse) {
+    LaunchedEffect(roof, sun?.count, setup.losses, yearlyUse, own) {
         val r = roof ?: run { rated = emptyList(); suggestion = null; return@LaunchedEffect }
         val a = withContext(Dispatchers.Default) { RoofCheck.assess(r, sun, setup.losses) }
         rated = a
-        suggestion = RoofCheck.suggest(r, a, yearlyUse)
+        suggestion = RoofCheck.suggest(r, a, yearlyUse, own)
     }
 
     Card(Modifier.animateContentSize()) {
@@ -113,21 +121,37 @@ fun RoofCard(store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, year
         val p = problem
         when {
             r != null -> {
-                val colors = sideColors(r, suggestion)
-                // How many of each side's panels the suggestion uses (all of them when it isn't in it, drawn grey).
-                val used = r.usable.map { it.panels }.toMutableList().also { u -> suggestion?.let { s -> s.sides.zip(s.counts).forEach { (k, n) -> u[k] = n } } }
+                val colors = sideColors(r, suggestion, own)
+                // How many of each side's panels the suggestion uses (all of them when it isn't in it, drawn grey;
+                // none on a side with your panels, which aren't drawn: their place isn't known).
+                val used = r.usable.map { if (own.on(it) > 0) -1 else it.panels }.toMutableList().also { u -> suggestion?.let { s -> s.sides.zip(s.counts).forEach { (k, n) -> u[k] = n } } }
                 RoofPicture(r, photo, colors, used)
-                if (r.usable.isEmpty()) {
+                // Sides with your panels and no room for today's (shown so the count isn't lost).
+                val full = r.roofSides.filter { it.panels == 0 && own.on(it) > 0 }
+                if (r.usable.isEmpty() && full.isEmpty()) {
                     Muted(stringResource(R.string.roof_no_room))
                 } else {
                     Column {
                         r.usable.forEachIndexed { k, side ->
                             if (k > 0) Divider()
-                            SideRow(side, colors[k], rated.firstOrNull { it.side == k })
+                            SideRow(side, colors[k], rated.firstOrNull { it.side == k }, own.on(side))
+                        }
+                        full.forEach { side ->
+                            Divider()
+                            SideRow(side, Palette.spot.copy(alpha = 0.8f), null, own.on(side))
                         }
                     }
-                    RoomLine(r, rated)
-                    suggestion?.let { SuggestionBox(r, it, setup, yearlyUse, update) }
+                    if (r.usable.any { own.on(it) == 0 }) RoomLine(r, rated, own)
+                    suggestion?.let { SuggestionBox(r, it, setup, yearlyUse, update, own.total > 0 || r.solar != null) }
+                }
+                val noRoom = r.roofSides.count { it.panels == 0 && own.on(it) == 0 }
+                if (noRoom > 0) {
+                    val size = Format.number(r.panelWidth, 2) + " × " + Format.number(r.panelHeight, 2) + " m"
+                    Muted(
+                        if (noRoom == 1) stringResource(R.string.roof_one_more_no_room, size, Format.number(r.edgeCm.toDouble()))
+                        else stringResource(R.string.roof_more_no_room, Format.number(noRoom.toDouble()), size, Format.number(r.edgeCm.toDouble())),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 }
                 Muted(stringResource(R.string.roof_not_checked), style = MaterialTheme.typography.bodySmall)
                 Muted(stringResource(if (demo) R.string.roof_demo_credit else R.string.roof_credit), style = MaterialTheme.typography.labelSmall)
@@ -159,20 +183,21 @@ fun RoofCard(store: Store, setup: SolarSetup, demo: Boolean, sun: SunData?, year
 }
 
 /** Suggested sides get the colour of the panel group they become; the rest are grey. */
-private fun sideColors(roof: Roof, s: RoofCheck.Suggestion?): List<Color> {
+private fun sideColors(roof: Roof, s: RoofCheck.Suggestion?, own: OwnPanels): List<Color> {
     val out = MutableList(roof.usable.size) { Color.Gray.copy(alpha = 0.75f) }
     var group = 0
     for (k in s?.sides.orEmpty()) {
         out[k] = groupColor(group)
         group += RoofCheck.directions(roof.usable[k]).size
     }
+    roof.usable.forEachIndexed { k, side -> if (own.on(side) > 0) out[k] = Palette.spot.copy(alpha = 0.8f) }
     return out
 }
 
 @Composable
-private fun RoomLine(roof: Roof, rated: List<RoofCheck.Assessment>) {
-    val all = roof.usable.sumOf { it.panels }
-    val worth = rated.filter { it.rating != RoofCheck.Rating.POOR }.sumOf { roof.usable[it.side].panels }
+private fun RoomLine(roof: Roof, rated: List<RoofCheck.Assessment>, own: OwnPanels) {
+    val all = roof.usable.filter { own.on(it) == 0 }.sumOf { it.panels }
+    val worth = rated.filter { it.rating != RoofCheck.Rating.POOR && own.on(roof.usable[it.side]) == 0 }.sumOf { roof.usable[it.side].panels }
     Text(
         if (rated.isEmpty()) stringResource(R.string.roof_room_all, Format.number(all.toDouble()))
         else stringResource(R.string.roof_room_worth, Format.number(worth.toDouble()), Format.kW(worth * roof.panelWatt / 1000)),
@@ -181,7 +206,7 @@ private fun RoomLine(roof: Roof, rated: List<RoofCheck.Assessment>) {
 }
 
 @Composable
-private fun SuggestionBox(roof: Roof, s: RoofCheck.Suggestion, setup: SolarSetup, yearlyUse: Double?, update: (SolarSetup) -> Unit) {
+private fun SuggestionBox(roof: Roof, s: RoofCheck.Suggestion, setup: SolarSetup, yearlyUse: Double?, update: (SolarSetup) -> Unit, hasPanels: Boolean) {
     val haptics = LocalHapticFeedback.current
     val inUse = setup.groups.size == s.groups.size && setup.groups.zip(s.groups).all { (a, b) -> a.panels == b.panels && a.azimuth == b.azimuth && a.tilt == b.tilt }
     val names = s.sides.map { k ->
@@ -211,7 +236,7 @@ private fun SuggestionBox(roof: Roof, s: RoofCheck.Suggestion, setup: SolarSetup
         if (inUse) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.CheckCircle, null, tint = Palette.saving.ink(), modifier = Modifier.size(18.dp))
-                Text(stringResource(R.string.roof_in_use), color = Palette.saving.ink(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(if (hasPanels) R.string.roof_in_use_new else R.string.roof_in_use), color = Palette.saving.ink(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
             }
         } else {
             Button(
@@ -224,7 +249,7 @@ private fun SuggestionBox(roof: Roof, s: RoofCheck.Suggestion, setup: SolarSetup
 }
 
 @Composable
-private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?) {
+private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?, yours: Int = 0) {
     // Very large text: the figures go under the name instead of beside it.
     val stacked = LocalDensity.current.fontScale >= 1.6f
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, verticalAlignment = if (stacked) Alignment.Top else Alignment.CenterVertically) {
@@ -232,11 +257,11 @@ private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?) {
         Spacer(Modifier.size(10.dp))
         if (stacked) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SideNames(side)
+                SideNames(side, yours)
                 if (a != null) SideFigures(a, Alignment.Start)
             }
         } else {
-            Column(Modifier.weight(1f)) { SideNames(side) }
+            Column(Modifier.weight(1f)) { SideNames(side, yours) }
             if (a != null) {
                 Spacer(Modifier.size(8.dp))
                 SideFigures(a, Alignment.End)
@@ -246,12 +271,19 @@ private fun SideRow(side: Roof.Side, color: Color, a: RoofCheck.Assessment?) {
 }
 
 @Composable
-private fun SideNames(side: Roof.Side) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+private fun SideNames(side: Roof.Side, yours: Int) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text(
         if (side.isFlat) stringResource(R.string.roof_flat) else stringResource(R.string.roof_facing, compassNameOf(side.fromSouth), Format.number(side.tilt)),
         style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
     )
-    Muted(stringResource(R.string.roof_room_side, Format.number(side.panels.toDouble()), Format.number(side.areaM2)), style = MaterialTheme.typography.bodySmall)
+    if (yours > 0) {
+        Text(
+            stringResource(R.string.roof_yours_side, Format.number(yours.toDouble()), Format.number(side.areaM2)),
+            color = Palette.spot.ink(), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold,
+        )
+    } else {
+        Muted(stringResource(R.string.roof_room_side, Format.number(side.panels.toDouble()), Format.number(side.areaM2)), style = MaterialTheme.typography.bodySmall)
+    }
 }
 
 @Composable
@@ -291,6 +323,7 @@ private fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>, us
             val outline = Path().apply { roof.outlines.forEach { addPath(path(it)) } }
             if (roof.photoPath.isEmpty()) drawPath(outline, Color(0xFF8C8C8C))
             roof.usable.forEachIndexed { k, side ->
+                if (used[k] < 0) return@forEachIndexed
                 side.quads.forEachIndexed { n, q ->
                     if (q.size != 4) return@forEachIndexed
                     val p = path(q)

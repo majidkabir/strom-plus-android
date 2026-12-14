@@ -655,8 +655,8 @@
     <string name="explain_solar_battery">With panels, a battery has two ways to earn: it keeps surplus sun for later instead of selling it, and it charges from the grid in cheap hours, as on the Home battery page.\n\nEach day Strøm+ finds the best mix. Storing a kWh of sun costs what it would have sold for; using it later saves the full price of that hour, minus the battery\'s losses. Surplus that would have sold below zero is free to store.\n\nThe battery starts and ends each day empty, covers only your own use, and sells nothing to the grid.</string>
     <string name="your_roof">Your roof</string>
     <string name="your_roof_subtitle">Measured from Denmark\'s laser scan of every roof.</string>
-    <string name="roof_no_room">No side of this roof has room for a panel.</string>
-    <string name="roof_not_checked">Trees, chimneys and skylights aren\'t checked here: an installer measures before giving a price.</string>
+    <string name="roof_no_room">No side of this roof has room for today\'s panels.</string>
+    <string name="roof_not_checked">Trees and chimneys aren\'t checked here: an installer measures before giving a price.</string>
     <string name="roof_demo_credit">Example roof (demo).</string>
     <string name="roof_credit">Outline, heights and photo: Klimadatastyrelsen (GeoDanmark).</string>
     <string name="roof_not_measured">Roof not measured</string>
@@ -684,5 +684,34 @@
     <string name="roof_too_big">This building is too big to measure here.</string>
     <string name="roof_busy">Too many roofs measured at once. Try again in a minute.</string>
     <string name="roof_network">Couldn\'t reach the roof service. Check the connection and try again.</string>
-    <string name="explain_roof" formatted="false">Every Danish roof has been measured from the air with lasers (Danmarks Højdemodel, a height every 40 cm). Strøm+ finds your building on the map at your home\'s pin, fits flat planes to those heights and gets each side of the roof: which way it faces and how steep it is.\n\nPanels of 1.13 × 1.72 m (a common 430 W size) are then fitted on each side in rows, keeping 30 cm free along the edges. On a flat roof they stand on low frames, half facing east and half west at 10°.\n\nEach side is rated by a year of sun at your home: \"Good\" makes at least 80 % of the best way to face here (south, 35°), \"Fair\" 65–80 %, and below that it\'s not worth it.\n\nThe suggestion takes the best sides first and stops when the panels make about what you use in a year. Since 2024 surplus is sold at the spot price minus a fee, so panels beyond your own use pay back slowest.\n\nNot checked: shade from trees and neighbours, chimneys, skylights and the roof\'s condition. Only the house\'s location is sent, to Strøm+\'s server at api.stromplus.dk.</string>
+    <string name="explain_roof" formatted="false">Every Danish roof has been measured from the air with lasers (Danmarks Højdemodel, a height every 40 cm). Strøm+ finds your building on the map at your home\'s pin, fits flat planes to those heights and gets each side of the roof: which way it faces and how steep it is.\n\nPanels of 1.13 × 1.72 m (a common 430 W size) are then fitted on each side in one tidy block, keeping 40 cm free along every edge, as mounting makers ask because the wind pulls hardest there (30–50 cm). Skylights seen on the aerial photo are kept free too. On a flat roof panels stand on low frames, half facing east and half west at 10°.\n\nEach side is rated by a year of sun at your home: \"Good\" makes at least 80 % of the best way to face here (south, 35°), \"Fair\" 65–80 %, and below that it\'s not worth it.\n\nThe suggestion takes the best sides first and stops when the panels make about what you use in a year. Since 2024 surplus is sold at the spot price minus a fee, so panels beyond your own use pay back slowest. Sides with your own panels get no new ones.\n\nNot checked: shade from trees and neighbours, chimneys and the roof\'s condition. Only the house\'s location is sent, to Strøm+\'s server at api.stromplus.dk.</string>
+    <string name="explain_own_solar" formatted="false">Strøm+ sees that your home has solar panels in three ways: a solar plant registered in BBR, the national building register (what the owner or installer reported, which can be old); power sent to the grid on your meter (from Eloverblik); and the panels you place on the roof.\n\nSent to the grid: the meter counts power your panels make that you don\'t use at once. What you use straight from your panels never reaches the meter, so it isn\'t in your usage either. Earned: each kWh at the spot price of its quarter hour minus the buyer\'s fee from \"The fine print\", before tax.\n\nTell Strøm+ where your panels are, and the roof card only suggests new panels on the other sides. Everything below then shows what more panels or a battery would add next to yours, from the power you still buy.</string>
+    <string name="own_solar_title">Your solar panels</string>
+    <string name="own_sent_year">sent to the grid in a year</string>
+    <string name="own_earned">earned for it at the spot price</string>
+    <string name="own_last_sent">Last sent power to the grid: %1$s</string>
+    <string name="own_none_sent">Your meter data shows no power sent to the grid. Some homes with panels are settled in a way DataHub doesn\'t show here.</string>
+    <string name="own_on_roof">On the roof: %1$s.</string>
+    <string name="own_change">Change where they are</string>
+    <string name="own_show">Show where they are</string>
+    <string name="own_below">Below: what more panels or a battery would add next to yours, from the power you still buy.</string>
+    <string name="own_bbr_kw_year">BBR: %1$s kW, set up %2$s</string>
+    <string name="own_bbr_kw">BBR: %1$s kW</string>
+    <string name="own_bbr_year">BBR: set up %1$s</string>
+    <string name="own_bbr">Registered in BBR</string>
+    <string name="own_facing">%1$s facing %2$s</string>
+    <string name="own_how_many">How many panels are on each side?</string>
+    <string name="own_side_count">%1$s panels · %2$s m²</string>
+    <string name="own_then">New panels are then only suggested on the sides without yours.</string>
+    <string name="own_none">There are no panels on this house</string>
+    <string name="own_none_bbr">BBR has a solar plant registered here. Turn this on if it\'s gone or was never built.</string>
+    <string name="own_fewer_cd">Fewer panels on %1$s</string>
+    <string name="own_more_cd">More panels on %1$s</string>
+    <string name="roof_yours_side">%1$s of your panels · %2$s m²</string>
+    <string name="roof_one_more_no_room">One more side has no room for today\'s panels (%1$s, %2$s cm free at the edges). Smaller or older panels can still fit there.</string>
+    <string name="roof_more_no_room">%1$s more sides have no room for today\'s panels (%2$s, %3$s cm free at the edges). Smaller or older panels can still fit there.</string>
+    <string name="roof_in_use_new">In use in “New panels” below</string>
+    <string name="more_panels_facing">%1$d more panels, %2$s, facing %3$s</string>
+    <string name="new_panels">New panels</string>
+    <string name="new_panels_subtitle">Describe the panels you\'re thinking of adding. Everything updates as you change it.</string>
 </resources>

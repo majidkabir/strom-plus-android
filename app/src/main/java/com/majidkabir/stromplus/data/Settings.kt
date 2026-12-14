@@ -33,6 +33,8 @@ class Settings(context: Context) {
         val meter = stringPreferencesKey("meter")
         val lastSync = longPreferencesKey("lastSync")
         val lastHoleCheck = longPreferencesKey("lastHoleCheck")
+        val gridPoint = stringPreferencesKey("gridPoint")
+        val gridPointCheck = longPreferencesKey("gridPointCheck")
         val appliances = stringPreferencesKey("appliances")
         val cars = stringPreferencesKey("cars")
         val assignments = stringPreferencesKey("car.assignments")
@@ -66,6 +68,11 @@ class Settings(context: Context) {
     suspend fun setLastSync(t: Instant) = store.edit { it[K.lastSync] = t.epochSecond }
     suspend fun lastHoleCheck(): Instant? = read { p -> p[K.lastHoleCheck]?.let { Instant.ofEpochSecond(it) } }
     suspend fun setLastHoleCheck(t: Instant) = store.edit { it[K.lastHoleCheck] = t.epochSecond }
+    /** The meter's "supply to grid" point ("" = none found) and when it was last looked for. */
+    suspend fun gridPoint(): Pair<String?, Instant?> = read { p -> p[K.gridPoint] to p[K.gridPointCheck]?.let { Instant.ofEpochSecond(it) } }
+    suspend fun saveGridPoint(id: String?) = store.edit {
+        if (id == null) { it.remove(K.gridPoint); it.remove(K.gridPointCheck) } else { it[K.gridPoint] = id; it[K.gridPointCheck] = Instant.now().epochSecond }
+    }
 
     val appliances: Flow<List<Appliance>> = store.data.map { p ->
         p[K.appliances]?.let { runCatching { json.decodeFromString(ListSerializer(ApplianceDto.serializer()), it).map { a -> a.core() } }.getOrNull() }

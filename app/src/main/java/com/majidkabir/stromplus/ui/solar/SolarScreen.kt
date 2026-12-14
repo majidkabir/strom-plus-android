@@ -71,6 +71,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.majidkabir.stromplus.R
+import com.majidkabir.stromplus.core.OwnPanels
+import com.majidkabir.stromplus.core.Roof
 import com.majidkabir.stromplus.core.BatterySpec
 import com.majidkabir.stromplus.core.PanelGroup
 import com.majidkabir.stromplus.core.Solar
@@ -79,6 +81,7 @@ import com.majidkabir.stromplus.core.SunData
 import com.majidkabir.stromplus.core.SunGeometry
 import com.majidkabir.stromplus.core.SunPosition
 import com.majidkabir.stromplus.core.Time
+import com.majidkabir.stromplus.data.RoofData
 import com.majidkabir.stromplus.data.SolarData
 import com.majidkabir.stromplus.data.Store
 import com.majidkabir.stromplus.ui.Format
@@ -180,6 +183,9 @@ fun SolarScreen(store: Store, back: () -> Unit) {
     var selected by remember { mutableStateOf(0) }
     var problem by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    /** Panels already on the roof, as you placed them; the roof that was measured. */
+    var own by remember(state.isDemo) { mutableStateOf(RoofData.loadOwn(context, state.isDemo)) }
+    var roof by remember { mutableStateOf<Roof?>(null) }
     val data = state.data
     val noPlace = stringResource(R.string.no_place)
     val s = setup
@@ -188,6 +194,14 @@ fun SolarScreen(store: Store, back: () -> Unit) {
         if (!state.isDemo) scope.launch { settings.saveSolar(new) }
     }
     val group = s?.let { min(selected, it.groups.size - 1) } ?: 0
+    val soldYear = remember(data, s?.saleFeeOre) { SoldYear.from(data, s?.saleFeeOre ?: 0.0) }
+    // The home already has panels: BBR has a plant registered, the meter shows power sent to the grid, or you placed
+    // some on the roof (unless you said there are none).
+    val hasPanels = !own.none && (own.total > 0 || roof?.solar != null || soldYear.kWh >= 1)
+    fun updateOwn(new: OwnPanels) {
+        own = new
+        RoofData.saveOwn(context, state.isDemo, new)
+    }
     val spec = if (batterySize > 0) BatterySpec(batterySize, kW, roundTrip) else null
 
     // The last 12 whole months with usage.
@@ -234,8 +248,9 @@ fun SolarScreen(store: Store, back: () -> Unit) {
 
     SubPage(stringResource(R.string.solar_panels), back) {
         val st = study
+        if (hasPanels) OwnSolarCard(roof, own, soldYear, ::updateOwn)
         when {
-            st != null && st.total.days > 0 && s != null -> Hero(st, s, batterySize)
+            st != null && st.total.days > 0 && s != null -> Hero(st, s, batterySize, hasPanels)
             loading || (sun != null && st == null && problem == null) -> Card {
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Rounded.WbSunny, null, tint = Palette.sun, modifier = Modifier.size(40.dp))
@@ -248,9 +263,9 @@ fun SolarScreen(store: Store, back: () -> Unit) {
         if (s != null && s.hasPlace) {
             // kWh used in a year, from the replayed months (null with less than a month).
             val yearlyUse = if (inputs.size >= 30) inputs.sumOf { d -> d.use.sum() } / inputs.size * 365 else null
-            RoofCard(store, s, state.isDemo, sun, yearlyUse, ::update)
+            RoofCard(store, s, state.isDemo, sun, yearlyUse, ::update, own) { roof = it }
         }
-        if (s != null) PanelsCard(store, s, group, { selected = it }, ::update)
+        if (s != null) PanelsCard(store, s, group, { selected = it }, ::update, hasPanels)
         if (st != null && st.total.days > 0 && s != null) {
             MonthsCard(st)
             BatteryCard(st, batterySize, kW, roundTrip) { v -> batterySize = v; scope.launch { settings.setSolarBattery(v) } }
@@ -282,7 +297,7 @@ private fun Working(title: String, text: String) = Card {
 }
 
 @Composable
-private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double) {
+private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double, hasPanels: Boolean) {
     val t = s.total
     val perMonth = s.perYear / 365 * 30.4
     val ownShare = if (t.produced > 0) t.selfUsed / t.produced else 0.0
@@ -294,7 +309,7 @@ private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double) {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             PanelGlyph(setup.groups[0].tilt, Modifier.size(84.dp, 64.dp))
             Column {
-                Muted(stringResource(R.string.panels_facing, setup.panels, Format.number(setup.kWp, 1) + " kWp", facing))
+                Muted(stringResource(if (hasPanels) R.string.more_panels_facing else R.string.panels_facing, setup.panels, Format.number(setup.kWp, 1) + " kWp", facing))
                 if (s.battery != null) Text(stringResource(R.string.and_a_battery, sizeText(batterySize)), color = Teal, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(Format.krRound(perMonth), color = Palette.saving.ink(), fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text(stringResource(R.string.less_a_month), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
@@ -335,11 +350,12 @@ private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double) {
 }
 
 @Composable
-private fun PanelsCard(store: Store, setup: SolarSetup, group: Int, select: (Int) -> Unit, update: (SolarSetup) -> Unit) {
+private fun PanelsCard(store: Store, setup: SolarSetup, group: Int, select: (Int) -> Unit, update: (SolarSetup) -> Unit, hasPanels: Boolean) {
     val g = setup.groups[group]
     fun set(new: PanelGroup) = update(setup.copy(groups = setup.groups.mapIndexed { i, x -> if (i == group) new else x }))
     Card {
-        CardTitle(stringResource(R.string.your_panels), stringResource(R.string.your_panels_subtitle), info = stringResource(R.string.your_panels) to stringResource(R.string.explain_solar))
+        val title = stringResource(if (hasPanels) R.string.new_panels else R.string.your_panels)
+        CardTitle(title, stringResource(if (hasPanels) R.string.new_panels_subtitle else R.string.your_panels_subtitle), info = title to stringResource(R.string.explain_solar))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             setup.groups.forEachIndexed { k, x ->
                 val on = k == group

@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import com.majidkabir.stromplus.core.OwnPanels
 import com.majidkabir.stromplus.core.Roof
+import com.majidkabir.stromplus.core.RoofCheck
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
@@ -30,17 +32,22 @@ object RoofData {
         val photo: Photo,
         val panel: Panel,
         val sides: List<Side>,
+        val solar: Solar? = null,
+        val version: Int = 1,
         val latitude: Double = 0.0,
         val longitude: Double = 0.0,
     ) {
+        @Serializable class Solar(val plants: Int = 1, val kw: Double? = null, val area_m2: Double? = null, val year: Int? = null)
         @Serializable class Building(val outline: List<List<Double>>, val outlines: List<List<List<Double>>> = emptyList(), val area_m2: Double = 0.0)
         @Serializable class Photo(val bbox: List<Double>, val path: String, val width_m: Double = 0.0)
-        @Serializable class Panel(val width_m: Double, val height_m: Double, val watt: Double)
+        @Serializable class Panel(val width_m: Double, val height_m: Double, val watt: Double, val edge_m: Double = 0.4)
         @Serializable class Side(val facing: String, val azimuth: Double? = null, val tilt: Double, val area_m2: Double, val panels: Int, val quads: List<List<List<Double>>>)
 
         fun roof(lat: Double, lon: Double) = Roof(
             building.outlines.ifEmpty { listOf(building.outline) }, photo.bbox, photo.path, panel.watt,
             sides.map { Roof.Side(it.facing, it.azimuth, it.tilt, it.area_m2, it.panels, it.quads) }, lat, lon,
+            panel.width_m, panel.height_m, panel.edge_m,
+            solar?.let { Roof.Registered(it.plants, it.kw, it.area_m2, it.year) }, version,
         )
     }
 
@@ -50,7 +57,7 @@ object RoofData {
         val file = File(context.filesDir, "roof.json")
         runCatching { json.decodeFromString(Answer.serializer(), file.readText()) }.getOrNull()?.let { a ->
             val cached = a.roof(a.latitude, a.longitude)
-            if (cached.isFor(lat, lon)) return cached
+            if (cached.isFor(lat, lon) && cached.version >= RoofCheck.CURRENT) return cached
         }
         val resp = try {
             http.get("$BASE/v1/roof") {
@@ -76,6 +83,20 @@ object RoofData {
             file.writeText(withPlace)
         }
         return a.roof(lat, lon)
+    }
+
+    @Serializable private class Own(val perSide: Map<String, Int> = emptyMap(), val none: Boolean = false)
+
+    /** Panels already on the roof, as you placed them (kept on the phone; never in demo mode). */
+    fun loadOwn(context: Context, demo: Boolean): OwnPanels {
+        if (demo) return OwnPanels()
+        val o = runCatching { json.decodeFromString(Own.serializer(), File(context.filesDir, "own-panels.json").readText()) }.getOrNull() ?: return OwnPanels()
+        return OwnPanels(o.perSide, o.none)
+    }
+
+    fun saveOwn(context: Context, demo: Boolean, own: OwnPanels) {
+        if (demo) return
+        runCatching { File(context.filesDir, "own-panels.json").writeText(json.encodeToString(Own.serializer(), Own(own.perSide, own.none))) }
     }
 
     /** The aerial photo under the roof (kept on the phone next to the roof). */
