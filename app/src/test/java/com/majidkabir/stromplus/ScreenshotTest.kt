@@ -51,6 +51,8 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun insightsFull() = shot("full-insights", "insights", until = "Day by day")
     @Test @Config(qualifiers = "w411dp-h3200dp-xxhdpi") fun batteryFull() = shot("full-battery", "battery", until = "Lower bill")
     @Test @Config(qualifiers = "w411dp-h4000dp-xxhdpi") fun solarFull() = shot("full-solar", "solar", until = "Made a year")
+    @Test @Config(qualifiers = "w411dp-h4000dp-night-xxhdpi") fun solarDark() = shot("dark-solar", "solar", dark = true, until = "Use these panels")
+    @Test @Config(qualifiers = "da-w411dp-h4000dp-xxhdpi") fun solarDanish() = shot("da-solar", "solar", until = "Brug disse paneler")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsFull() = shot("full-settings", "settings")
     @Test fun onboarding() = shot("onboarding", "onboarding")
     @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun planDark() = shot("dark-plan", "plan", dark = true)
