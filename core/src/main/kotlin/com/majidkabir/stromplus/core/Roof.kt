@@ -4,7 +4,7 @@ import java.time.Instant
 
 /**
  * The roof of your home, measured: Strøm+'s own server (api.stromplus.dk) finds the building at the home's pin on
- * OpenStreetMap and fits the national laser heights (Danmarks Højdemodel, 0.4 m) to it, giving each side of the
+ * GeoDanmark's map and fits the national laser heights (Danmarks Højdemodel, 0.4 m) to it, giving each side of the
  * roof, which way it faces, its tilt, and how many panels fit with 30 cm kept free along its edges.
  * Same rules as the iOS app's Roof.swift.
  */

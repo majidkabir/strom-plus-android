@@ -658,7 +658,7 @@
     <string name="roof_no_room">No side of this roof has room for a panel.</string>
     <string name="roof_not_checked">Trees, chimneys and skylights aren\'t checked here: an installer measures before giving a price.</string>
     <string name="roof_demo_credit">Example roof (demo).</string>
-    <string name="roof_credit">Heights and photo: Klimadatastyrelsen. Outline: © OpenStreetMap contributors.</string>
+    <string name="roof_credit">Outline, heights and photo: Klimadatastyrelsen (GeoDanmark).</string>
     <string name="roof_not_measured">Roof not measured</string>
     <string name="measuring_roof">Measuring your roof…</string>
     <string name="roof_room_all">Room for %1$s panels in all.</string>

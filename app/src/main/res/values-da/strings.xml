@@ -658,7 +658,7 @@
     <string name="roof_no_room">Ingen side af taget har plads til et panel.</string>
     <string name="roof_not_checked">Træer, skorstene og ovenlysvinduer tjekkes ikke her: en installatør måler op, før du får en pris.</string>
     <string name="roof_demo_credit">Eksempeltag (demo).</string>
-    <string name="roof_credit">Højder og foto: Klimadatastyrelsen. Omrids: © OpenStreetMap-bidragydere.</string>
+    <string name="roof_credit">Omrids, højder og foto: Klimadatastyrelsen (GeoDanmark).</string>
     <string name="roof_not_measured">Taget er ikke målt</string>
     <string name="measuring_roof">Måler dit tag…</string>
     <string name="roof_room_all">Plads til %1$s paneler i alt.</string>
