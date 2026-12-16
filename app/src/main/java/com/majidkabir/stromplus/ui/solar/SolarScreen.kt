@@ -75,6 +75,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -124,6 +125,7 @@ import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.Divider
 import com.majidkabir.stromplus.ui.components.EmptyNote
 import com.majidkabir.stromplus.ui.components.HourBars
+import com.majidkabir.stromplus.ui.components.InfoButton
 import com.majidkabir.stromplus.ui.components.KrField
 import com.majidkabir.stromplus.ui.components.Legend
 import com.majidkabir.stromplus.ui.components.LevelArea
@@ -209,6 +211,8 @@ fun SolarScreen(store: Store, back: () -> Unit) {
     var sun by remember { mutableStateOf<SunData?>(null) }
     var inputs by remember { mutableStateOf<List<Solar.DayInput>>(emptyList()) }
     var study by remember { mutableStateOf<Solar.Study?>(null) }
+    /** The setup and battery the shown study was worked out for; when they differ, the numbers are being redone. */
+    var studyFor by remember { mutableStateOf<Pair<SolarSetup, Double>?>(null) }
     var dayIndex by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf(0) }
     var problem by remember { mutableStateOf<String?>(null) }
@@ -324,6 +328,7 @@ fun SolarScreen(store: Store, back: () -> Unit) {
         val quick = withContext(Dispatchers.Default) { Solar.study(inputs, sd, cur, group, spec, kW, roundTrip, full = false) }
         val old = study
         study = if (old == null || old.directions.isEmpty()) quick else quick.copy(directions = old.directions, batteryCurve = old.batteryCurve)
+        studyFor = cur to batterySize
         val result = withContext(Dispatchers.Default) { Solar.study(inputs, sd, cur, group, spec, kW, roundTrip) }
         study = result
         if (dayIndex == null || dayIndex !in inputs.indices) dayIndex = result.sunniest ?: inputs.indices.lastOrNull()
@@ -370,8 +375,8 @@ fun SolarScreen(store: Store, back: () -> Unit) {
                     Icons.Rounded.GridView, stringResource(if (hasPanels) R.string.no_room_more else R.string.no_panels_plan),
                     stringResource(if (hasPanels) R.string.no_room_more_text else R.string.no_panels_plan_text),
                 )
-                st != null && st.total.days > 0 && s != null -> Answer(st, s, batterySize, hasPanels, price, typingPrice, panelPriceSaved, batteryPriceSaved,
-                    { typingPrice = true }, { scope.launch { settings.setSolarPrice(it) } }, { scope.launch { settings.setBattery(price = it) } }) { picture() }
+                st != null && st.total.days > 0 && s != null -> Box(Modifier.alpha(if (studyFor == (s to batterySize)) 1f else 0.4f)) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Answer(st, s, batterySize, hasPanels, price, typingPrice, panelPriceSaved, batteryPriceSaved,
+                    { typingPrice = true }, { scope.launch { settings.setSolarPrice(it) } }, { scope.launch { settings.setBattery(price = it) } }) { picture() } } }
                 loading || (sun != null && st == null && problem == null) -> Waiting(stringResource(if (sun == null) R.string.getting_sunshine else R.string.working_out_year))
                 problem != null -> EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.no_sun_data), problem!!)
                 data == null || data.usage.isEmpty() -> EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.what_would_save), stringResource(R.string.solar_connect2))
@@ -852,7 +857,10 @@ private fun BatteryContent(s: Solar.Study, batterySize: Double, kW: Double, roun
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardTitle(stringResource(R.string.battery_sizes), stringResource(R.string.add_home_battery_subtitle), info = stringResource(R.string.battery_sizes) to stringResource(R.string.explain_solar_battery))
+        Row(verticalAlignment = Alignment.Top) {
+            Muted(stringResource(R.string.add_home_battery_subtitle), Modifier.weight(1f), MaterialTheme.typography.bodySmall)
+            InfoButton(stringResource(R.string.battery_sizes), stringResource(R.string.explain_solar_battery))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             BatteryGlyph(batterySize / 15, if (batterySize > 0) sizeText(batterySize) else stringResource(R.string.none), Modifier.size(92.dp, 48.dp), Teal)
             Column {
