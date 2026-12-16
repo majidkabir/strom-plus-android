@@ -28,8 +28,8 @@ class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
     /** `until`: a text that shows once the page has finished its work in the background. */
-    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null, smart: Boolean = false, sheet: String? = null) {
-        Launch.set(screen = screen, clock = clock, smart = smart, sheet = sheet)
+    private fun shot(name: String, screen: String, clock: Double = 18.25, dark: Boolean = false, until: String? = null, smart: Boolean = false, sheet: String? = null, section: String? = null, demoOwn: Boolean = false) {
+        Launch.set(screen = screen, clock = clock, smart = smart, sheet = sheet, section = section, demoOwn = demoOwn)
         val app = ApplicationProvider.getApplicationContext<StromApp>()
         app.store.start(true, smart, Launch.now())
         runBlocking { withTimeout(60_000) { app.store.state.first { it.data != null } } }
@@ -50,9 +50,12 @@ class ScreenshotTest {
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun usageFull() = shot("full-usage", "usage")
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun insightsFull() = shot("full-insights", "insights", until = "Day by day")
     @Test @Config(qualifiers = "w411dp-h3200dp-xxhdpi") fun batteryFull() = shot("full-battery", "battery", until = "Lower bill")
-    @Test @Config(qualifiers = "w411dp-h4000dp-xxhdpi") fun solarFull() = shot("full-solar", "solar", until = "Made a year")
-    @Test @Config(qualifiers = "w411dp-h4000dp-night-xxhdpi") fun solarDark() = shot("dark-solar", "solar", dark = true, until = "Use these panels")
-    @Test @Config(qualifiers = "da-w411dp-h4000dp-xxhdpi") fun solarDanish() = shot("da-solar", "solar", until = "Brug disse paneler")
+    @Test @Config(qualifiers = "w411dp-h2600dp-xxhdpi") fun solarFull() = shot("full-solar", "solar", until = "a year, about")
+    @Test @Config(qualifiers = "w411dp-h2600dp-night-xxhdpi") fun solarDark() = shot("dark-solar", "solar", dark = true, until = "a year, about")
+    @Test @Config(qualifiers = "da-w411dp-h2600dp-xxhdpi") fun solarDanish() = shot("da-solar", "solar", until = "om året, cirka")
+    @Test @Config(qualifiers = "w411dp-h3400dp-xxhdpi") fun solarBattery() = shot("full-solar-battery", "solar", until = "on top of the panels", section = "battery")
+    @Test @Config(qualifiers = "w411dp-h3400dp-xxhdpi") fun solarRoof() = shot("full-solar-roof", "solar", until = "worth using", section = "roof")
+    @Test @Config(qualifiers = "w411dp-h2600dp-xxhdpi") fun solarOwn() = shot("full-solar-own", "solar", until = "Your plan for more panels", demoOwn = true)
     @Test @Config(qualifiers = "w411dp-h2400dp-xxhdpi") fun settingsFull() = shot("full-settings", "settings")
     @Test fun onboarding() = shot("onboarding", "onboarding")
     @Test @Config(qualifiers = "w411dp-h2400dp-night-xxhdpi") fun planDark() = shot("dark-plan", "plan", dark = true)

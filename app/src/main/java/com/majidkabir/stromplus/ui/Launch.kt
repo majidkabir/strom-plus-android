@@ -42,8 +42,9 @@ object Launch {
     }
 
     /** For tests. */
-    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null, smart: Boolean = false, sheet: String? = null) {
+    fun set(screen: String = "now", clock: Double? = null, section: String? = null, hour: Double? = null, smart: Boolean = false, sheet: String? = null, demoOwn: Boolean = false) {
         demo = true
+        this.demoOwn = demoOwn
         this.smart = smart
         this.sheet = sheet
         this.screen = screen

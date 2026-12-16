@@ -48,7 +48,7 @@ class StoreShotsEnglish : StoreShots("en") {
     @Test fun usage() = shot("4-usage", "usage")
     @Test fun insights() = shot("5-insights", "insights", until = "Day by day")
     @Test fun battery() = shot("6-battery", "battery", until = "Lower bill")
-    @Test fun solar() = shot("7-solar", "solar", until = "Made a year")
+    @Test fun solar() = shot("7-solar", "solar", until = "a year, about")
     @Test fun solarDirections() = shot("8-solar-directions", "solar", "directions", until = "a year than", orUntil = "best way")
     @Test fun solarDay() = shot("9-solar-day", "solar", "day", until = "A day with the panels", hour = 13.5)
 }
@@ -60,7 +60,7 @@ class StoreShotsDanish : StoreShots("da") {
     @Test fun usage() = shot("4-usage", "usage")
     @Test fun insights() = shot("5-insights", "insights", until = "Dag for dag")
     @Test fun battery() = shot("6-battery", "battery", until = "Lavere regning")
-    @Test fun solar() = shot("7-solar", "solar", until = "Produceret om året")
+    @Test fun solar() = shot("7-solar", "solar", until = "om året, cirka")
     @Test fun solarDirections() = shot("8-solar-directions", "solar", "directions", until = "ville give", orUntil = "bedste retning")
     @Test fun solarDay() = shot("9-solar-day", "solar", "day", until = "En dag med solcellerne", hour = 13.5)
 }
