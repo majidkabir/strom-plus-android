@@ -303,13 +303,15 @@ fun SolarScreen(store: Store, back: () -> Unit) {
     }
     val onRoof = s != null && s.mode == SolarSetup.Mode.ROOF && roof != null
     // Panels on each side: what you chose, else the roof's suggestion.
-    val plan: Map<String, Int> = s?.plan ?: run { val r = roof; val g = suggestion; if (r != null && g != null) RoofCheck.plan(r, g) else emptyMap() }
+    // Your counts, unless the roof was measured anew and none of its sides are the ones you counted.
+    val yourPlan = s?.plan?.takeIf { p -> roof?.usable?.any { p.containsKey(it.key) } ?: true }
+    val plan: Map<String, Int> = yourPlan ?: run { val r = roof; val g = suggestion; if (r != null && g != null) RoofCheck.plan(r, g) else emptyMap() }
     val planReady = !onRoof || s?.plan != null || suggestion != null || roofRated || roof?.usable?.isEmpty() == true
     // In roof mode the panel groups are the plan's.
-    LaunchedEffect(onRoof, plan, roof) {
+    LaunchedEffect(onRoof, plan, roof, roofRated) {
         val cur = setup ?: return@LaunchedEffect
         val r = roof ?: return@LaunchedEffect
-        if (cur.mode != SolarSetup.Mode.ROOF || (cur.plan == null && suggestion == null)) return@LaunchedEffect
+        if (cur.mode != SolarSetup.Mode.ROOF || (cur.plan == null && suggestion == null && !roofRated)) return@LaunchedEffect
         val g = RoofCheck.groups(r, plan).ifEmpty { listOf(PanelGroup(panels = 0)) }
         val same = g.size == cur.groups.size && g.zip(cur.groups).all { (a, b) -> a.panels == b.panels && a.azimuth == b.azimuth && a.tilt == b.tilt && a.wattPeak == b.wattPeak }
         if (!same) { update(cur.copy(groups = g)); selected = 0 }
