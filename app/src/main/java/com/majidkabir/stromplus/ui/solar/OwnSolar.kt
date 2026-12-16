@@ -136,7 +136,7 @@ private fun Stat(value: String, label: String, modifier: Modifier) = Column(
 
 /** How many panels are on each side of the roof, as you know it. */
 @Composable
-private fun OwnPanelsDialog(roof: Roof, own: OwnPanels, update: (OwnPanels) -> Unit, close: () -> Unit) {
+internal fun OwnPanelsDialog(roof: Roof, own: OwnPanels, update: (OwnPanels) -> Unit, close: () -> Unit) {
     AlertDialog(
         onDismissRequest = close,
         confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.done)) } },

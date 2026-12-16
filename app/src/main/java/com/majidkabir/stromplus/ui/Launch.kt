@@ -24,6 +24,8 @@ object Launch {
     var smart = false; private set
     /** A setup sheet to open, for its picture: prices (evcc) or eds. */
     var sheet: String? = null; private set
+    /** A home that already has panels: BBR lists a plant, 12 panels on the demo roof's west side. */
+    var demoOwn = false; private set
 
     fun read(intent: Intent?) {
         val e = intent?.extras ?: return
@@ -36,6 +38,7 @@ object Launch {
         video = e.getString("video") == "true"
         smart = e.getString("smart") == "true"
         sheet = e.getString("sheet")
+        demoOwn = e.getString("demoOwn") == "true"
     }
 
     /** For tests. */

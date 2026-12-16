@@ -1,5 +1,9 @@
 package com.majidkabir.stromplus.core
 
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
 import java.time.Instant
 
 /**
@@ -158,6 +162,33 @@ object RoofCheck {
     ) {
         val panels: Int get() = groups.sumOf { it.panels }
         val kWp: Double get() = groups.sumOf { it.kWp }
+    }
+
+    /**
+     * Panel groups for so many panels on each side (by side key): one group per way a side faces (two on a flat
+     * roof), in the order of `roof.usable`. Counts above a side's room are cut to it. Same as iOS.
+     */
+    fun groups(roof: Roof, plan: Map<String, Int>, watt: Double? = null): List<PanelGroup> {
+        val out = ArrayList<PanelGroup>()
+        for (side in roof.usable) {
+            val n = min(side.panels, max(0, plan[side.key] ?: 0))
+            if (n <= 0) continue
+            val dirs = directions(side)
+            var left = n
+            dirs.forEachIndexed { k, d ->
+                val p = if (k == dirs.size - 1) left else floor(n * d.share).toInt()
+                left -= p
+                if (p > 0) out += PanelGroup(panels = p, wattPeak = watt ?: roof.panelWatt, azimuth = d.azimuth, tilt = Math.round(d.tilt).toDouble())
+            }
+        }
+        return out
+    }
+
+    /** The suggestion as panels per side key. */
+    fun plan(roof: Roof, s: Suggestion): Map<String, Int> {
+        val out = HashMap<String, Int>()
+        s.sides.zip(s.counts).forEach { (k, n) -> val key = roof.usable[k].key; out[key] = max(out[key] ?: 0, n) }
+        return out
     }
 
     /** The fewest panels a suggestion asks for. */

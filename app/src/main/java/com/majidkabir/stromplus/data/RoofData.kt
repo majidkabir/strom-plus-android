@@ -53,7 +53,10 @@ object RoofData {
 
     /** The roof at a place; kept on the phone, so it is only asked for again when the pin moves. */
     suspend fun fetch(context: Context, http: HttpClient, demo: Boolean, lat: Double, lon: Double): Roof {
-        if (demo) return withContext(Dispatchers.Default) { json.decodeFromString(Answer.serializer(), DEMO).roof(55.64, 12.47) }
+        if (demo) return withContext(Dispatchers.Default) {
+            val r = json.decodeFromString(Answer.serializer(), DEMO).roof(55.64, 12.47)
+            if (com.majidkabir.stromplus.ui.Launch.demoOwn) r.copy(solar = Roof.Registered(1, 5.0, null, 2012)) else r
+        }
         val file = File(context.filesDir, "roof.json")
         runCatching { json.decodeFromString(Answer.serializer(), file.readText()) }.getOrNull()?.let { a ->
             val cached = a.roof(a.latitude, a.longitude)
@@ -86,6 +89,12 @@ object RoofData {
     }
 
     @Serializable private class Own(val perSide: Map<String, Int> = emptyMap(), val none: Boolean = false)
+
+    /** Demo of a home with panels: 12 on the demo roof's west side. */
+    fun demoOwn(): OwnPanels {
+        val r = json.decodeFromString(Answer.serializer(), DEMO).roof(55.64, 12.47)
+        return OwnPanels().with(r.sides[2], 12)
+    }
 
     /** Panels already on the roof, as you placed them (kept on the phone; never in demo mode). */
     fun loadOwn(context: Context, demo: Boolean): OwnPanels {

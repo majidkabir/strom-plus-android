@@ -75,4 +75,18 @@ class RoofTest {
         assertEquals(0, own.with(roof.sides[1], 0).total)
         assertEquals("S-180-38-8", roof.sides[1].key) // same key as the iOS app
     }
+
+    @Test
+    fun planBecomesGroups() {
+        val r = RoofCheck.assess(roof, sun, 0.14, now)
+        val s = RoofCheck.suggest(roof, r, yearlyUse = 100_000.0)!!
+        val plan = RoofCheck.plan(roof, s)
+        assertEquals(s.panels, RoofCheck.groups(roof, plan).sumOf { it.panels })
+        // A count above a side's room is cut to it; zero leaves the side out.
+        val big = RoofCheck.groups(roof, mapOf(roof.sides[1].key to 999, roof.sides[2].key to 0))
+        assertEquals(1, big.size)
+        assertEquals(roof.sides[1].panels, big[0].panels)
+        assertEquals(0.0, big[0].azimuth, 0.01) // south
+        assertEquals(0, RoofCheck.groups(roof, emptyMap()).size)
+    }
 }

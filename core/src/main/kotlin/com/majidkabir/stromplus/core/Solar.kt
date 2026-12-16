@@ -50,7 +50,16 @@ data class SolarSetup(
     val saleFeeOre: Double = 0.0,
     val latitude: Double? = null,
     val longitude: Double? = null,
+    /**
+     * How the panels were chosen. ROOF: from the measured roof, `plan` panels on each side (the roof's own
+     * suggestion until you change a count). MANUAL: the groups as you set them (direction, tilt, size).
+     */
+    val mode: Mode = Mode.ROOF,
+    /** Roof mode: panels on each side of the roof, by side key. Null: follow the roof's suggestion. */
+    val plan: Map<String, Int>? = null,
 ) {
+    enum class Mode { ROOF, MANUAL }
+
     val kWp: Double get() = groups.sumOf { it.kWp }
     val panels: Int get() = groups.sumOf { it.panels }
     val hasPlace: Boolean get() = latitude != null && longitude != null
