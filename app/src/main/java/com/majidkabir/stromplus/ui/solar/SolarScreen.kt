@@ -358,7 +358,7 @@ fun SolarScreen(store: Store, back: () -> Unit) {
                     RoofPicture(
                         r, photo, r.usable.map { if (own.on(it) > 0) Palette.spot.copy(alpha = 0.8f) else sideColor(it) },
                         r.usable.map { if (own.on(it) > 0) -1 else min(it.panels, plan[it.key] ?: 0) },
-                        Modifier.heightIn(max = 200.dp),
+                        maxHeight = 200.dp,
                     )
                 }
             }

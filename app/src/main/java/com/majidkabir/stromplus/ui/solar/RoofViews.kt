@@ -1,5 +1,8 @@
 package com.majidkabir.stromplus.ui.solar
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
 import com.majidkabir.stromplus.ui.theme.LocalSurfaces
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material.icons.rounded.Remove
@@ -190,10 +193,12 @@ private fun SideFigures(a: RoofCheck.Assessment, align: Alignment.Horizontal) = 
 
 /** The aerial photo with the building's outline and every panel that fits, coloured by side. */
 @Composable
-internal fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>, used: List<Int>, modifier: Modifier = Modifier) {
+internal fun RoofPicture(roof: Roof, photo: ImageBitmap?, colors: List<Color>, used: List<Int>, maxHeight: Dp? = null) = BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
     val label = stringResource(R.string.roof_photo_label, Format.number(roof.usable.sumOf { it.panels }.toDouble()))
+    // As wide as the card, or narrower so it isn't taller than maxHeight.
+    val width = if (maxHeight != null) minOf(this.maxWidth, maxHeight * roof.aspect.toFloat()) else this.maxWidth
     Box(
-        modifier.fillMaxWidth().aspectRatio(roof.aspect.toFloat()).clip(RoundedCornerShape(12.dp))
+        Modifier.width(width).aspectRatio(roof.aspect.toFloat()).clip(RoundedCornerShape(12.dp))
             .clearAndSetSemantics { contentDescription = label },
     ) {
         when {

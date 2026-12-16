@@ -767,7 +767,7 @@
     <string name="type_quote">Type the price from a quote</string>
     <string name="answer_basis">Your own use and prices over the last %1$d months, with the sun that shone on your home. The panels cover %2$s of your use.</string>
     <string name="tune_intro">Set each group of panels by hand: how many, how big, which way and how steep. Everything on the page follows.</string>
-    <string name="plan_of">%1$s of %2$s</string>
+    <string name="plan_of">%1$s of %2$s that fit</string>
     <string name="plan_kwh_panel">%1$s kWh a panel a year</string>
     <string name="plan_room">Room for %1$s panels</string>
     <string name="on_top_of_panels_year">a year on top of the panels</string>

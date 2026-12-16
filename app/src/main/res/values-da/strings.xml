@@ -767,7 +767,7 @@
     <string name="type_quote">Skriv prisen fra et tilbud</string>
     <string name="answer_basis">Dit eget forbrug og dine priser de seneste %1$d måneder, med den sol, der skinnede på dit hjem. Panelerne dækker %2$s af dit forbrug.</string>
     <string name="tune_intro">Sæt hver gruppe paneler i hånden: hvor mange, hvor store, hvilken vej og hvor stejle. Alt på siden følger med.</string>
-    <string name="plan_of">%1$s af %2$s</string>
+    <string name="plan_of">%1$s af %2$s mulige</string>
     <string name="plan_kwh_panel">%1$s kWh pr. panel om året</string>
     <string name="plan_room">Plads til %1$s paneler</string>
     <string name="on_top_of_panels_year">om året oven i panelerne</string>
