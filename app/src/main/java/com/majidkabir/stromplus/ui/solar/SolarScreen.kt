@@ -361,12 +361,16 @@ fun SolarScreen(store: Store, back: () -> Unit) {
             val r = roof
             @Composable
             fun picture() {
-                if (onRoof && r != null) {
+                if (onRoof && r != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     RoofPicture(
                         r, photo, r.usable.map { if (own.on(it) > 0) Palette.spot.copy(alpha = 0.8f) else sideColor(it) },
-                        r.usable.map { if (own.on(it) > 0) -1 else min(it.panels, plan[it.key] ?: 0) },
+                        r.usable.map { min(it.panels, if (own.on(it) > 0) own.on(it) else plan[it.key] ?: 0) },
                         maxHeight = 200.dp,
                     )
+                    if (own.total > 0) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Legend(Palette.spot.copy(alpha = 0.8f), stringResource(R.string.yours))
+                        Legend(r.usable.firstOrNull { own.on(it) == 0 && (plan[it.key] ?: 0) > 0 }?.let { sideColor(it) } ?: Color.Gray, stringResource(R.string.new_panels))
+                    }
                 }
             }
             when {
@@ -496,7 +500,7 @@ fun SolarScreen(store: Store, back: () -> Unit) {
                 "roof" in open, { toggle("roof") }) {
                 if (r != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column {
-                        r.roofSides.forEachIndexed { k, side ->
+                        r.roofSides.withIndex().sortedWith(compareByDescending<IndexedValue<Roof.Side>> { assessment(it.value)?.share ?: -1.0 }.thenBy { it.index }).map { it.value }.forEachIndexed { k, side ->
                             if (k > 0) Divider()
                             SideRow(side, if (own.on(side) > 0) Palette.spot.copy(alpha = 0.8f) else if (side in r.usable) sideColor(side) else Color.Gray.copy(alpha = 0.5f), assessment(side), own.on(side))
                         }
@@ -799,7 +803,7 @@ private fun MonthsContent(s: Solar.Study) {
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Muted(stringResource(R.string.solar_months_subtitle2), style = MaterialTheme.typography.bodySmall)
+        Muted(stringResource(if (s.battery != null) R.string.solar_months_subtitle_battery else R.string.solar_months_subtitle2), style = MaterialTheme.typography.bodySmall)
         Box {
             Canvas(
                 Modifier.fillMaxWidth().height(180.dp).pointerInput(rows) {
@@ -832,8 +836,8 @@ private fun MonthsContent(s: Solar.Study) {
             Muted("kWh", Modifier.align(Alignment.TopEnd), MaterialTheme.typography.labelSmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Legend(Palette.saving, stringResource(R.string.used_at_home))
-            Legend(Palette.sun, stringResource(R.string.sold))
+            Legend(Palette.saving, stringResource(R.string.used_at_once_short))
+            Legend(Palette.sun, stringResource(if (s.battery != null) R.string.stored_or_sold else R.string.sold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(surf.muted))
                 Muted(stringResource(R.string.your_use), style = MaterialTheme.typography.bodySmall)
@@ -843,7 +847,7 @@ private fun MonthsContent(s: Solar.Study) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(Format.capitalized(Format.month(r.month)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Muted(stringResource(R.string.made_used, Format.kWh(r.t.produced), Format.kWh(r.t.selfUsed)), style = MaterialTheme.typography.bodySmall)
+                    Muted(stringResource(R.string.made_used_once, Format.kWh(r.t.produced), Format.kWh(r.t.selfUsed)), style = MaterialTheme.typography.bodySmall)
                 }
                 SavingBadge(r.t.gain)
             }

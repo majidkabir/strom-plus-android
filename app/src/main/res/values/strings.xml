@@ -780,4 +780,9 @@
     <string name="payback_typed">The savings added up year by year, against the price you typed.</string>
     <string name="map_note2">Your home, from the meter\'s address. Tap the map if the pin is wrong: the roof and the sun data come from this spot.</string>
     <string name="solar_months_subtitle2">What the panels made: green you used at once, yellow was sold. The dots are your own use. Tap a month.</string>
+    <string name="yours">Yours</string>
+    <string name="used_at_once_short">Used at once</string>
+    <string name="stored_or_sold">Stored or sold</string>
+    <string name="made_used_once">Made %1$s, used %2$s of it at once</string>
+    <string name="solar_months_subtitle_battery">What the panels made: green you used at once, yellow went to the battery or was sold. The dots are your own use. Tap a month.</string>
 </resources>

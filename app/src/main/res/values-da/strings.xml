@@ -780,4 +780,9 @@
     <string name="payback_typed">Besparelserne lagt sammen år for år, mod den pris, du skrev.</string>
     <string name="map_note2">Dit hjem, fra målerens adresse. Tryk på kortet, hvis nålen sidder forkert: taget og soldata kommer fra dette sted.</string>
     <string name="solar_months_subtitle2">Hvad panelerne lavede: grønt brugte du med det samme, gult blev solgt. Prikkerne er dit eget forbrug. Tryk på en måned.</string>
+    <string name="yours">Dine</string>
+    <string name="used_at_once_short">Brugt med det samme</string>
+    <string name="stored_or_sold">Gemt eller solgt</string>
+    <string name="made_used_once">Produceret %1$s, heraf brugt %2$s med det samme</string>
+    <string name="solar_months_subtitle_battery">Hvad panelerne lavede: grønt brugte du med det samme, gult gik til batteriet eller blev solgt. Prikkerne er dit eget forbrug. Tryk på en måned.</string>
 </resources>
