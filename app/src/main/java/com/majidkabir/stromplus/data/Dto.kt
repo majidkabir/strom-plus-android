@@ -90,15 +90,28 @@ data class PanelGroupDto(val id: String, val panels: Int, val wattPeak: Double, 
 data class SolarDto(
     val groups: List<PanelGroupDto> = emptyList(), val losses: Double = 0.14, val saleFeeOre: Double = 0.0,
     val latitude: Double? = null, val longitude: Double? = null,
+    /** "roof" or "manual"; missing in setups saved before modes. */
+    val mode: String? = null, val plan: Map<String, Int>? = null,
 ) {
     fun core(): SolarSetup {
         val g = groups.map { PanelGroup(it.id, it.panels, it.wattPeak, it.azimuth, it.tilt) }
-        return SolarSetup(if (g.isEmpty()) listOf(PanelGroup()) else g, losses, saleFeeOre, latitude, longitude)
+        val groups = if (g.isEmpty()) listOf(PanelGroup()) else g
+        // Saved before modes: panels you changed by hand stay as they are; the untouched default follows the roof.
+        val d = PanelGroup()
+        val untouched = groups.size == 1 && groups[0].panels == d.panels && groups[0].wattPeak == d.wattPeak &&
+            groups[0].azimuth == d.azimuth && groups[0].tilt == d.tilt
+        val m = when (mode) {
+            "roof" -> SolarSetup.Mode.ROOF
+            "manual" -> SolarSetup.Mode.MANUAL
+            else -> if (untouched) SolarSetup.Mode.ROOF else SolarSetup.Mode.MANUAL
+        }
+        return SolarSetup(groups, losses, saleFeeOre, latitude, longitude, m, plan)
     }
 
     companion object {
         fun of(s: SolarSetup) = SolarDto(
             s.groups.map { PanelGroupDto(it.id, it.panels, it.wattPeak, it.azimuth, it.tilt) }, s.losses, s.saleFeeOre, s.latitude, s.longitude,
+            if (s.mode == SolarSetup.Mode.ROOF) "roof" else "manual", s.plan,
         )
     }
 }

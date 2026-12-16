@@ -1,6 +1,35 @@
 package com.majidkabir.stromplus.ui.solar
 
 import androidx.compose.foundation.Canvas
+import kotlin.math.floor
+import com.majidkabir.stromplus.core.RoofCheck
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,6 +75,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -95,6 +125,7 @@ import com.majidkabir.stromplus.ui.components.CardTitle
 import com.majidkabir.stromplus.ui.components.Divider
 import com.majidkabir.stromplus.ui.components.EmptyNote
 import com.majidkabir.stromplus.ui.components.HourBars
+import com.majidkabir.stromplus.ui.components.InfoButton
 import com.majidkabir.stromplus.ui.components.KrField
 import com.majidkabir.stromplus.ui.components.Legend
 import com.majidkabir.stromplus.ui.components.LevelArea
@@ -152,8 +183,9 @@ private fun angleGap(a: Double, b: Double): Double {
 }
 
 /**
- * "What would solar panels have saved me?" The past year of your own use, with the sun that really shone on
- * your home and the panels you describe.
+ * "What would solar panels save me?" Answer first: the past year of your own use, with the sun that really shone on
+ * your home and the panels in your plan (from the measured roof, or set by hand); then your plan; then how it adds up,
+ * each part folded. Same as the iOS app's SolarView.
  */
 @Composable
 fun SolarScreen(store: Store, back: () -> Unit) {
@@ -168,7 +200,7 @@ fun SolarScreen(store: Store, back: () -> Unit) {
     }
     val kW by settings.batteryKW.collectAsState(5.0)
     val roundTrip by settings.batteryRoundTrip.collectAsState(0.9)
-    val panelPrice by settings.solarPrice.collectAsState(0.0)
+    val panelPriceSaved by settings.solarPrice.collectAsState(0.0)
     val batteryPriceSaved by settings.batteryPrice.collectAsState(0.0)
     var batterySize by remember { mutableStateOf(0.0) }
     LaunchedEffect(Unit) {
@@ -179,13 +211,26 @@ fun SolarScreen(store: Store, back: () -> Unit) {
     var sun by remember { mutableStateOf<SunData?>(null) }
     var inputs by remember { mutableStateOf<List<Solar.DayInput>>(emptyList()) }
     var study by remember { mutableStateOf<Solar.Study?>(null) }
+    /** The setup and battery the shown study was worked out for; when they differ, the numbers are being redone. */
+    var studyFor by remember { mutableStateOf<Pair<SolarSetup, Double>?>(null) }
     var dayIndex by remember { mutableStateOf<Int?>(null) }
     var selected by remember { mutableStateOf(0) }
     var problem by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
-    /** Panels already on the roof, as you placed them; the roof that was measured. */
-    var own by remember(state.isDemo) { mutableStateOf(RoofData.loadOwn(context, state.isDemo)) }
+    /** Panels already on the roof, as you placed them. */
+    var own by remember(state.isDemo) { mutableStateOf(if (Launch.demoOwn) RoofData.demoOwn() else RoofData.loadOwn(context, state.isDemo)) }
+    // The roof at the pin: measured once (cached), each side rated, the roof's own suggestion.
     var roof by remember { mutableStateOf<Roof?>(null) }
+    var photo by remember { mutableStateOf<ImageBitmap?>(null) }
+    var roofProblem by remember { mutableStateOf<RoofData.Failure?>(null) }
+    var roofRetry by remember { mutableIntStateOf(0) }
+    var rated by remember { mutableStateOf<List<RoofCheck.Assessment>>(emptyList()) }
+    var suggestion by remember { mutableStateOf<RoofCheck.Suggestion?>(null) }
+    var roofRated by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(setOfNotNull(Launch.section)) }
+    var tuning by remember { mutableStateOf(false) }
+    var placingOwn by remember { mutableStateOf(false) }
+    var typingPrice by remember { mutableStateOf(false) }
     val data = state.data
     val noPlace = stringResource(R.string.no_place)
     val s = setup
@@ -203,6 +248,10 @@ fun SolarScreen(store: Store, back: () -> Unit) {
         RoofData.saveOwn(context, state.isDemo, new)
     }
     val spec = if (batterySize > 0) BatterySpec(batterySize, kW, roundTrip) else null
+    fun setBattery(v: Double) {
+        batterySize = v
+        scope.launch { settings.setSolarBattery(v) }
+    }
 
     // The last 12 whole months with usage.
     val period: Pair<Instant, Instant>? = remember(data) {
@@ -215,6 +264,8 @@ fun SolarScreen(store: Store, back: () -> Unit) {
         val first = data.firstUsageSlot?.let { Time.startOfDay(Time.instant(it)) } ?: from
         maxOf(from, first) to end
     }
+    // kWh used in a year, from the replayed months (null with less than a month).
+    val yearlyUse = if (inputs.size >= 30) inputs.sumOf { d -> d.use.sum() } / inputs.size * 365 else null
     val archive = stringResource(R.string.archive_answered)
     LaunchedEffect(s?.latitude, s?.longitude, data, period) {
         val cur = setup ?: return@LaunchedEffect
@@ -233,129 +284,381 @@ fun SolarScreen(store: Store, back: () -> Unit) {
             .onFailure { problem = it.message ?: archive.format(0) }.getOrNull()
         loading = false
     }
+    LaunchedEffect(s?.latitude, s?.longitude, state.isDemo, roofRetry) {
+        val lat = s?.latitude ?: return@LaunchedEffect
+        val lon = s.longitude ?: return@LaunchedEffect
+        if (roof?.isFor(lat, lon) == true && roofRetry == 0) return@LaunchedEffect
+        roofProblem = null
+        try {
+            val r = RoofData.fetch(context, store.http, state.isDemo, lat, lon)
+            roof = r
+            photo = RoofData.photo(context, store.http, r)
+        } catch (e: RoofData.Problem) {
+            roof = null
+            roofProblem = e.failure
+        }
+    }
+    LaunchedEffect(roof, sun?.count, s?.losses, yearlyUse, own) {
+        val r = roof ?: run { rated = emptyList(); suggestion = null; roofRated = false; return@LaunchedEffect }
+        val a = withContext(Dispatchers.Default) { RoofCheck.assess(r, sun, s?.losses ?: 0.14) }
+        rated = a
+        suggestion = RoofCheck.suggest(r, a, yearlyUse, own)
+        roofRated = true
+    }
+    val onRoof = s != null && s.mode == SolarSetup.Mode.ROOF && roof != null
+    // Panels on each side: what you chose, else the roof's suggestion.
+    // Your counts, unless the roof was measured anew and none of its sides are the ones you counted.
+    val yourPlan = s?.plan?.takeIf { p -> roof?.usable?.any { p.containsKey(it.key) } ?: true }
+    val plan: Map<String, Int> = yourPlan ?: run { val r = roof; val g = suggestion; if (r != null && g != null) RoofCheck.plan(r, g) else emptyMap() }
+    val planReady = !onRoof || s?.plan != null || suggestion != null || roofRated || roof?.usable?.isEmpty() == true
+    // In roof mode the panel groups are the plan's.
+    LaunchedEffect(onRoof, plan, roof, roofRated) {
+        val cur = setup ?: return@LaunchedEffect
+        val r = roof ?: return@LaunchedEffect
+        if (cur.mode != SolarSetup.Mode.ROOF || (cur.plan == null && suggestion == null && !roofRated)) return@LaunchedEffect
+        val g = RoofCheck.groups(r, plan).ifEmpty { listOf(PanelGroup(panels = 0)) }
+        val same = g.size == cur.groups.size && g.zip(cur.groups).all { (a, b) -> a.panels == b.panels && a.azimuth == b.azimuth && a.tilt == b.tilt && a.wattPeak == b.wattPeak }
+        if (!same) { update(cur.copy(groups = g)); selected = 0 }
+    }
     LaunchedEffect(s, sun, inputs, group, batterySize, kW, roundTrip) {
         val sd = sun ?: return@LaunchedEffect
         val cur = setup ?: return@LaunchedEffect
-        if (inputs.isEmpty()) return@LaunchedEffect
+        if (inputs.isEmpty() || cur.panels == 0) return@LaunchedEffect
         // The answer first; the compass and the battery curve follow.
         val quick = withContext(Dispatchers.Default) { Solar.study(inputs, sd, cur, group, spec, kW, roundTrip, full = false) }
         val old = study
         study = if (old == null || old.directions.isEmpty()) quick else quick.copy(directions = old.directions, batteryCurve = old.batteryCurve)
+        studyFor = cur to batterySize
         val result = withContext(Dispatchers.Default) { Solar.study(inputs, sd, cur, group, spec, kW, roundTrip) }
         study = result
         if (dayIndex == null || dayIndex !in inputs.indices) dayIndex = result.sunniest ?: inputs.indices.lastOrNull()
+    }
+    val price = (if (panelPriceSaved == 0.0 && Launch.demo) 60_000.0 else panelPriceSaved) +
+        (if (batterySize > 0) (if (batteryPriceSaved == 0.0 && Launch.demo) 45_000.0 else batteryPriceSaved) else 0.0)
+
+    // A side's colour: the colour of the first panel group on it, grey when it has none.
+    fun sideColor(side: Roof.Side): Color {
+        val r = roof ?: return Color.Gray
+        var k = 0
+        for (x in r.usable) {
+            val n = min(x.panels, plan[x.key] ?: 0)
+            if (x == side) return if (n > 0) groupColor(k) else Color.Gray.copy(alpha = 0.75f)
+            if (n > 0) k += RoofCheck.directions(x).size
+        }
+        return Color.Gray
+    }
+    fun assessment(side: Roof.Side): RoofCheck.Assessment? {
+        val k = roof?.usable?.indexOf(side) ?: return null
+        return rated.firstOrNull { it.side == k }
     }
 
     SubPage(stringResource(R.string.solar_panels), back) {
         val st = study
         if (hasPanels) OwnSolarCard(roof, own, soldYear, ::updateOwn)
-        when {
-            st != null && st.total.days > 0 && s != null -> Hero(st, s, batterySize, hasPanels)
-            loading || (sun != null && st == null && problem == null) -> Card {
-                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.WbSunny, null, tint = Palette.sun, modifier = Modifier.size(40.dp))
-                    Muted(stringResource(if (sun == null) R.string.getting_sunshine else R.string.working_out_year))
+        // The answer.
+        Card(Modifier.section("answer").animateContentSize()) {
+            CardTitle(stringResource(if (hasPanels) R.string.answer_more_title else R.string.answer_title))
+            val r = roof
+            @Composable
+            fun picture() {
+                if (onRoof && r != null) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    RoofPicture(
+                        r, photo, r.usable.map { if (own.on(it) > 0) Palette.spot.copy(alpha = 0.8f) else sideColor(it) },
+                        r.usable.map { min(it.panels, if (own.on(it) > 0) own.on(it) else plan[it.key] ?: 0) },
+                        maxHeight = 200.dp,
+                    )
+                    if (own.total > 0) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Legend(Palette.spot.copy(alpha = 0.8f), stringResource(R.string.yours))
+                        Legend(r.usable.firstOrNull { own.on(it) == 0 && (plan[it.key] ?: 0) > 0 }?.let { sideColor(it) } ?: Color.Gray, stringResource(R.string.new_panels))
+                    }
                 }
             }
-            problem != null -> Card { EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.no_sun_data), problem!!) }
-            data == null || data.usage.isEmpty() -> Card { EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.nothing_to_replay), stringResource(R.string.solar_connect)) }
+            when {
+                !planReady -> Waiting(stringResource(R.string.measuring_roof))
+                onRoof && s != null && s.panels == 0 -> EmptyNote(
+                    Icons.Rounded.GridView, stringResource(if (hasPanels) R.string.no_room_more else R.string.no_panels_plan),
+                    stringResource(if (hasPanels) R.string.no_room_more_text else R.string.no_panels_plan_text),
+                )
+                st != null && st.total.days > 0 && s != null -> Box(Modifier.alpha(if (studyFor == (s to batterySize)) 1f else 0.4f)) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Answer(st, s, batterySize, hasPanels, price, typingPrice, panelPriceSaved, batteryPriceSaved,
+                    { typingPrice = true }, { scope.launch { settings.setSolarPrice(it) } }, { scope.launch { settings.setBattery(price = it) } }) { picture() } } }
+                loading || (sun != null && st == null && problem == null) -> Waiting(stringResource(if (sun == null) R.string.getting_sunshine else R.string.working_out_year))
+                problem != null -> EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.no_sun_data), problem!!)
+                data == null || data.usage.isEmpty() -> EmptyNote(Icons.Rounded.WbSunny, stringResource(R.string.what_would_save), stringResource(R.string.solar_connect2))
+            }
         }
-        if (s != null && s.hasPlace) {
-            // kWh used in a year, from the replayed months (null with less than a month).
-            val yearlyUse = if (inputs.size >= 30) inputs.sumOf { d -> d.use.sum() } / inputs.size * 365 else null
-            RoofCard(store, s, state.isDemo, sun, yearlyUse, ::update, own) { roof = it }
+        // Your plan.
+        if (s != null) Card(Modifier.section("plan")) {
+            CardTitle(
+                stringResource(if (hasPanels) R.string.plan_more_title else R.string.plan_title),
+                stringResource(if (onRoof) R.string.plan_roof_subtitle else R.string.plan_manual_subtitle),
+                info = stringResource(R.string.plan_title) to stringResource(if (onRoof) R.string.explain_roof else R.string.explain_solar),
+            )
+            val r = roof
+            if (onRoof && r != null) {
+                val sides = r.usable.filter { own.on(it) == 0 }.sortedByDescending { assessment(it)?.share ?: 0.0 }
+                if (sides.isEmpty()) Muted(stringResource(R.string.plan_no_room))
+                else Column {
+                    sides.forEachIndexed { k, side ->
+                        if (k > 0) Divider()
+                        PlanRow(side, sideColor(side), assessment(side), min(side.panels, plan[side.key] ?: 0)) { v ->
+                            update(s.copy(plan = plan + (side.key to v.coerceIn(0, side.panels))))
+                        }
+                    }
+                }
+                if (s.panels > 0) Muted(stringResource(R.string.plan_together, Format.number(s.panels.toDouble()), Format.number(s.kWp, 1) + " kWp"), style = MaterialTheme.typography.bodySmall)
+                if (s.plan != null && suggestion != null) TextButton(onClick = { update(s.copy(plan = null)) }) {
+                    Icon(Icons.AutoMirrored.Rounded.Undo, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.plan_back), fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Column {
+                    s.groups.forEachIndexed { k, g ->
+                        if (k > 0) Divider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(12.dp).clip(CircleShape).background(groupColor(k)))
+                            Spacer(Modifier.size(10.dp))
+                            Column {
+                                Text(stringResource(R.string.plan_group, Format.number(g.panels.toDouble()), compassName(g.azimuth)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                Muted(stringResource(R.string.plan_group_detail, g.tilt.toInt(), Format.number(g.wattPeak)), style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+            Divider()
+            Text(stringResource(R.string.home_battery), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            val sizes = listOf(0.0, 5.0, 10.0, 15.0)
+            val chosen = sizes.minByOrNull { abs(it - batterySize) } ?: 0.0
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                sizes.forEachIndexed { i, v ->
+                    SegmentedButton(chosen == v, { setBattery(v) }, SegmentedButtonDefaults.itemShape(i, sizes.size), icon = {}) {
+                        Text(if (v == 0.0) stringResource(R.string.none) else Format.number(v) + " kWh", maxLines = 1)
+                    }
+                }
+            }
+            Divider()
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = {
+                    if (s.mode == SolarSetup.Mode.ROOF) update(s.copy(mode = SolarSetup.Mode.MANUAL, groups = s.groups.filter { it.panels > 0 }.ifEmpty { listOf(PanelGroup()) }))
+                    tuning = true
+                }, Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(if (onRoof) R.string.plan_tune else R.string.plan_change), maxLines = 2)
+                }
+                if (s.mode == SolarSetup.Mode.MANUAL && roof != null) OutlinedButton(onClick = { update(s.copy(mode = SolarSetup.Mode.ROOF, plan = null)) }, Modifier.weight(1f)) {
+                    Icon(Icons.Rounded.Home, null, Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.plan_use_roof), maxLines = 2)
+                }
+            }
         }
-        if (s != null) PanelsCard(store, s, group, { selected = it }, ::update, hasPanels)
-        if (st != null && st.total.days > 0 && s != null) {
-            MonthsCard(st)
-            BatteryCard(st, batterySize, kW, roundTrip) { v -> batterySize = v; scope.launch { settings.setSolarBattery(v) } }
-            if (st.directions.isEmpty()) Working(stringResource(R.string.which_way), stringResource(R.string.trying_directions))
-            else DirectionsCard(st, s, group) { az -> update(s.copy(groups = s.groups.mapIndexed { i, g -> if (i == group) g.copy(azimuth = az) else g })) }
+        Text(stringResource(R.string.how_it_adds_up), Modifier.padding(top = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        fun toggle(id: String) { open = if (id in open) open - id else open + id }
+        if (st != null && st.total.days > 0 && s != null && s.panels > 0) {
+            val best = st.months.maxByOrNull { it.t.produced }
+            val low = st.months.minByOrNull { it.t.produced }
+            Fold("months", stringResource(R.string.month_by_month), Icons.Rounded.BarChart,
+                if (best != null && low != null) stringResource(R.string.months_summary, Format.monthName(best.month), Format.kWh(best.t.produced), Format.monthName(low.month), Format.kWh(low.t.produced)) else null,
+                "months" in open, { toggle("months") }) { MonthsContent(st) }
             val sd = sun
             val i = dayIndex
-            if (sd != null && i != null && i in inputs.indices) {
-                val day = remember(i, s, spec, sd) { Solar.day(inputs[i], sd, SunGeometry(sd), s, spec) }
-                if (day != null) DayCard(day, sd, s, batterySize, st.sunniest, i, inputs.size) { dayIndex = it }
+            val day = if (sd != null && i != null && i in inputs.indices) remember(i, s, spec, sd) { Solar.day(inputs[i], sd, SunGeometry(sd), s, spec) } else null
+            if (day != null && sd != null && i != null) {
+                Fold("day", stringResource(R.string.a_day_with_panels), Icons.Rounded.WbTwilight, stringResource(R.string.day_summary, Format.day(day.day)), "day" in open, { toggle("day") }) {
+                    DayContent(day, sd, s, batterySize, st.sunniest, i, inputs.size) { dayIndex = it }
+                }
             }
-            val price = (if (panelPrice == 0.0 && Launch.demo) 60_000.0 else panelPrice) +
-                (if (batterySize > 0) (if (batteryPriceSaved == 0.0 && Launch.demo) 45_000.0 else batteryPriceSaved) else 0.0)
-            PaybackCard(st, price, panelPrice, batteryPriceSaved, batterySize, { scope.launch { settings.setSolarPrice(it) } }) { scope.launch { settings.setBattery(price = it) } }
+            val bestDir = st.directions.maxByOrNull { it.gain }
+            Fold("directions", stringResource(R.string.which_way_to_face), Icons.Rounded.Explore,
+                if (bestDir == null) stringResource(R.string.trying_directions) else stringResource(R.string.best_way_here, Format.capitalized(compassName(bestDir.azimuth))),
+                "directions" in open, { toggle("directions") }) {
+                if (st.directions.isEmpty()) Waiting(stringResource(R.string.trying_directions))
+                else DirectionsContent(st, s, group, onRoof) { az -> update(s.copy(mode = SolarSetup.Mode.MANUAL, groups = s.groups.mapIndexed { k, g -> if (k == group) g.copy(azimuth = az) else g })) }
+            }
+            val ten = st.batteryCurve.firstOrNull { it.size == 10.0 }
+            Fold("battery", stringResource(R.string.battery_sizes), Icons.Rounded.Battery5Bar,
+                when {
+                    batterySize > 0 -> stringResource(R.string.battery_adds, sizeText(batterySize), Format.krRound(st.batteryPerYear))
+                    ten != null -> stringResource(R.string.ten_would_add, Format.krRound(ten.withPanels))
+                    else -> stringResource(R.string.trying_battery_sizes)
+                },
+                "battery" in open, { toggle("battery") }) { BatteryContent(st, batterySize, kW, roundTrip, ::setBattery) }
+            if (price > 0) {
+                val years = if (st.perYear > 1) price / st.perYear else null
+                Fold("payback", stringResource(R.string.year_by_year), Icons.AutoMirrored.Rounded.TrendingUp,
+                    if (years != null) stringResource(R.string.paid_back_after, Format.number(years, 1)) else stringResource(R.string.never_pays_short),
+                    "payback" in open, { toggle("payback") }) { PaybackContent(st, price, batterySize) }
+            }
         }
-        if (s != null) MoreCard(s, ::update)
+        val r = roof
+        if (r != null || roofProblem != null) {
+            Fold("roof", stringResource(R.string.your_roof), Icons.Rounded.Home,
+                if (r == null) stringResource(R.string.roof_not_measured)
+                else stringResource(R.string.roof_summary, Format.number(r.roofSides.size.toDouble()), Format.number(rated.count { it.rating != RoofCheck.Rating.POOR }.toDouble())),
+                "roof" in open, { toggle("roof") }) {
+                if (r != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column {
+                        r.roofSides.withIndex().sortedWith(compareByDescending<IndexedValue<Roof.Side>> { assessment(it.value)?.share ?: -1.0 }.thenBy { it.index }).map { it.value }.forEachIndexed { k, side ->
+                            if (k > 0) Divider()
+                            SideRow(side, if (own.on(side) > 0) Palette.spot.copy(alpha = 0.8f) else if (side in r.usable) sideColor(side) else Color.Gray.copy(alpha = 0.5f), assessment(side), own.on(side))
+                        }
+                    }
+                    val noRoom = r.roofSides.count { it.panels == 0 && own.on(it) == 0 }
+                    if (noRoom > 0) Muted(
+                        if (noRoom == 1) stringResource(R.string.roof_one_no_room) else stringResource(R.string.roof_n_no_room, Format.number(noRoom.toDouble())),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    OutlinedButton(onClick = { placingOwn = true }, Modifier.fillMaxWidth()) {
+                        Text(stringResource(if (own.total > 0) R.string.change_where_yours else R.string.already_have_panels))
+                    }
+                    Muted(stringResource(R.string.roof_panels_note, Format.number(r.panelWidth, 2), Format.number(r.panelHeight, 2), Format.number(r.edgeCm.toDouble())), style = MaterialTheme.typography.bodySmall)
+                    Muted(stringResource(if (state.isDemo) R.string.roof_demo_credit else R.string.roof_credit), style = MaterialTheme.typography.labelSmall)
+                } else roofProblem?.let { p ->
+                    EmptyNote(
+                        if (p == RoofData.Failure.NO_BUILDING) Icons.Rounded.Home else Icons.Rounded.WifiOff,
+                        stringResource(R.string.roof_not_measured),
+                        stringResource(
+                            when (p) {
+                                RoofData.Failure.NO_BUILDING -> R.string.roof_no_building
+                                RoofData.Failure.TOO_BIG -> R.string.roof_too_big
+                                RoofData.Failure.BUSY -> R.string.roof_busy
+                                RoofData.Failure.NETWORK -> R.string.roof_network
+                            },
+                        ),
+                        if (p == RoofData.Failure.BUSY || p == RoofData.Failure.NETWORK) stringResource(R.string.try_again) to { roofRetry++ } else null,
+                    )
+                }
+            }
+        }
+        if (s != null) Fold("assumptions", stringResource(R.string.what_it_assumes), Icons.Rounded.Tune,
+            stringResource(R.string.assumptions_summary, Format.percent(s.losses), Format.number(s.saleFeeOre, 1)),
+            "assumptions" in open, { toggle("assumptions") }) { AssumptionsContent(store, s, ::update) }
         Muted(stringResource(R.string.open_meteo_credit), style = MaterialTheme.typography.labelSmall)
     }
+    if (tuning && s != null) TuneSheet(s, group, { selected = it }, ::update) { tuning = false }
+    val r = roof
+    if (placingOwn && r != null) OwnPanelsDialog(r, own, ::updateOwn) { placingOwn = false }
 }
 
 @Composable
-private fun Working(title: String, text: String) = Card {
-    CardTitle(title)
-    Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        Spacer(Modifier.size(10.dp))
-        Muted(text)
+private fun Waiting(text: String) = Row(
+    Modifier.fillMaxWidth().height(80.dp).semantics(mergeDescendants = true) {},
+    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+) {
+    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+    Spacer(Modifier.size(10.dp))
+    Muted(text)
+}
+
+/** One section under "How it adds up": its name and a one-line answer; tap to see the detail. Same as iOS. */
+@Composable
+private fun Fold(id: String, title: String, icon: ImageVector, summary: String?, isOpen: Boolean, toggle: () -> Unit, content: @Composable () -> Unit) {
+    val state = stringResource(if (isOpen) R.string.fold_open else R.string.fold_closed)
+    Card(Modifier.section(id).animateContentSize()) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = stringResource(if (isOpen) R.string.fold_hide else R.string.fold_show), onClick = toggle)
+                .semantics(mergeDescendants = true) { stateDescription = state },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, null, tint = Palette.sun.ink(), modifier = Modifier.size(24.dp))
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (summary != null) Muted(summary, style = MaterialTheme.typography.bodyMedium)
+            }
+            Spacer(Modifier.size(8.dp))
+            Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.rotate(if (isOpen) 180f else 0f), tint = LocalSurfaces.current.muted)
+        }
+        if (isOpen) content()
     }
 }
 
 @Composable
-private fun Hero(s: Solar.Study, setup: SolarSetup, batterySize: Double, hasPanels: Boolean) {
+private fun Answer(
+    s: Solar.Study, setup: SolarSetup, batterySize: Double, hasPanels: Boolean, price: Double, typingPrice: Boolean,
+    panelPrice: Double, batteryPrice: Double, type: () -> Unit, setPanels: (Double) -> Unit, setBattery: (Double) -> Unit,
+    picture: @Composable () -> Unit,
+) {
     val t = s.total
-    val perMonth = s.perYear / 365 * 30.4
     val ownShare = if (t.produced > 0) t.selfUsed / t.produced else 0.0
     val storedShare = if (s.battery != null && s.producedPerYear > 0) min(1 - ownShare, s.storedPerYear / s.producedPerYear) else 0.0
     val soldShare = max(0.0, 1 - ownShare - storedShare)
-    val names = setup.groups.map { compassName(it.azimuth) }.distinct()
+    val names = setup.groups.filter { it.panels > 0 }.map { compassName(it.azimuth) }.distinct()
     val facing = if (names.size <= 1) names.firstOrNull().orEmpty() else names.dropLast(1).joinToString(", ") + " " + stringResource(R.string.and) + " " + names.last()
-    Card {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            PanelGlyph(setup.groups[0].tilt, Modifier.size(84.dp, 64.dp))
-            Column {
-                Muted(stringResource(if (hasPanels) R.string.more_panels_facing else R.string.panels_facing, setup.panels, Format.number(setup.kWp, 1) + " kWp", facing))
-                if (s.battery != null) Text(stringResource(R.string.and_a_battery, sizeText(batterySize)), color = Teal, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Text(Format.krRound(perMonth), color = Palette.saving.ink(), fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                Text(stringResource(R.string.less_a_month), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+    val kWp = Format.number(setup.kWp, 1) + " kWp"
+    val base = stringResource(if (hasPanels) R.string.plan_line_more else R.string.plan_line, Format.number(setup.panels.toDouble()), kWp, facing)
+    val line = if (batterySize > 0) stringResource(R.string.plan_line_battery, base, sizeText(batterySize)) else base
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(Format.krRound(s.perYear), color = Palette.saving.ink(), fontSize = 40.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(stringResource(R.string.a_year_about_month, Format.krRound(s.perYear / 12)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Muted(line, Modifier.padding(top = 2.dp))
+    }
+    picture()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Canvas(Modifier.fillMaxWidth().height(12.dp)) {
+            val gap = 2.dp.toPx()
+            val parts = listOf(ownShare to Palette.saving, storedShare to Teal, soldShare to Palette.sun).filter { it.first > 0.001 }
+            var x = 0f
+            for ((v, c) in parts) {
+                val w = max(4.dp.toPx(), (size.width - gap * (parts.size - 1)) * v.toFloat())
+                drawRoundRect(c, Offset(x, 0f), Size(min(w, size.width - x), size.height), CornerRadius(4.dp.toPx()))
+                x += w + gap
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Muted(stringResource(R.string.where_power_goes), style = MaterialTheme.typography.labelMedium)
-            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
-                val gap = 2.dp.toPx()
-                val parts = listOf(ownShare to Palette.saving, storedShare to Teal, soldShare to Palette.sun).filter { it.first > 0.001 }
-                var x = 0f
-                for ((v, c) in parts) {
-                    val w = max(4.dp.toPx(), (size.width - gap * (parts.size - 1)) * v.toFloat())
-                    drawRoundRect(c, Offset(x, 0f), Size(min(w, size.width - x), size.height), CornerRadius(4.dp.toPx()))
-                    x += w + gap
-                }
+        Muted(stringResource(R.string.where_made_go, Format.kWh(s.producedPerYear)), style = MaterialTheme.typography.labelMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Legend(Palette.saving, stringResource(R.string.used_at_once, Format.percent(ownShare)))
+            if (storedShare > 0.001) Legend(Teal, stringResource(R.string.stored_share, Format.percent(storedShare)))
+            Legend(Palette.sun, stringResource(R.string.sold_share, Format.percent(soldShare)))
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val years = if (price > 0 && s.perYear > 1) price / s.perYear else null
+        when {
+            years != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Verified, null, tint = Palette.saving, modifier = Modifier.size(20.dp))
+                Text(rich(stringResource(R.string.pays_at, Format.number(years, 1), Format.krRound(price))), style = MaterialTheme.typography.bodyMedium)
             }
-            Row {
-                Legend(Palette.saving, stringResource(R.string.used_at_once, Format.percent(ownShare)))
-                if (storedShare > 0.001) { Spacer(Modifier.weight(1f)); Legend(Teal, stringResource(R.string.stored_share, Format.percent(storedShare))) }
-                Spacer(Modifier.weight(1f))
-                Legend(Palette.sun, stringResource(R.string.sold_share, Format.percent(soldShare)))
+            price > 0 -> Text(stringResource(R.string.never_pays), style = MaterialTheme.typography.bodyMedium)
+            s.perYear > 100 -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Rounded.Verified, null, tint = Palette.saving, modifier = Modifier.size(20.dp))
+                Text(rich(stringResource(R.string.pays_ten_years, Format.krRound(floor(s.perYear * 10 / 1000) * 1000))), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        Row {
-            Stat(Format.kWh(s.producedPerYear), stringResource(R.string.made_a_year))
-            if (s.battery != null) {
-                Stat(Format.krRound(s.panelsPerYear), stringResource(R.string.panels_a_year), Palette.saving)
-                Stat(Format.krRound(s.batteryPerYear), stringResource(R.string.battery_a_year), Teal)
-            } else {
-                Stat(Format.krRound(if (t.days > 0) t.saved / t.days * 365 else 0.0), stringResource(R.string.saved_a_year), Palette.saving)
-                Stat(Format.krRound(if (t.days > 0) t.earned / t.days * 365 else 0.0), stringResource(R.string.sold_a_year))
-            }
+        if (typingPrice || panelPrice > 0 || batteryPrice > 0) {
+            KrField(stringResource(R.string.panels_installed), panelPrice, setPanels)
+            if (batterySize > 0) KrField(stringResource(R.string.battery_installed), batteryPrice, setBattery)
+        } else {
+            TextButton(onClick = type, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.type_quote), fontWeight = FontWeight.SemiBold) }
         }
-        val covers = if (t.used > 0) min(1.0, (t.selfUsed + s.fromBatteryPerYear / 365 * t.days) / t.used) else 0.0
-        Muted(stringResource(R.string.covers_own_use, Format.percent(covers), s.months.size), style = MaterialTheme.typography.bodySmall)
+    }
+    val covers = if (t.used > 0) min(1.0, (t.selfUsed + s.fromBatteryPerYear / 365 * t.days) / t.used) else 0.0
+    Muted(stringResource(R.string.answer_basis, s.months.size, Format.percent(covers)), style = MaterialTheme.typography.labelMedium)
+}
+
+/** Set each group of panels by hand: how many, how big, which way and how steep. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TuneSheet(setup: SolarSetup, group: Int, select: (Int) -> Unit, update: (SolarSetup) -> Unit, close: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.plan_change), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = close) { Text(stringResource(R.string.done)) }
+            }
+            Muted(stringResource(R.string.tune_intro))
+            PanelsEditor(setup, group, select, update)
+        }
     }
 }
 
 @Composable
-private fun PanelsCard(store: Store, setup: SolarSetup, group: Int, select: (Int) -> Unit, update: (SolarSetup) -> Unit, hasPanels: Boolean) {
+private fun PanelsEditor(setup: SolarSetup, group: Int, select: (Int) -> Unit, update: (SolarSetup) -> Unit) {
     val g = setup.groups[group]
     fun set(new: PanelGroup) = update(setup.copy(groups = setup.groups.mapIndexed { i, x -> if (i == group) new else x }))
-    Card {
-        val title = stringResource(if (hasPanels) R.string.new_panels else R.string.your_panels)
-        CardTitle(title, stringResource(if (hasPanels) R.string.new_panels_subtitle else R.string.your_panels_subtitle), info = title to stringResource(R.string.explain_solar))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             setup.groups.forEachIndexed { k, x ->
                 val on = k == group
@@ -419,15 +722,6 @@ private fun PanelsCard(store: Store, setup: SolarSetup, group: Int, select: (Int
                 Spacer(Modifier.size(4.dp))
                 Text(stringResource(R.string.remove_these_panels), color = MaterialTheme.colorScheme.error)
             }
-        }
-        val lat = setup.latitude
-        val lon = setup.longitude
-        if (lat != null && lon != null) {
-            Divider()
-            Box(Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(12.dp))) {
-                HomeMap(store.http, lat, lon) { a, b -> update(setup.copy(latitude = a, longitude = b)) }
-            }
-            Muted(stringResource(R.string.map_note), style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -503,13 +797,13 @@ fun PanelGlyph(tilt: Double, modifier: Modifier) {
 }
 
 @Composable
-private fun MonthsCard(s: Solar.Study) {
+private fun MonthsContent(s: Solar.Study) {
     val rows = s.months
     var picked by remember(rows) { mutableStateOf(rows.lastOrNull()) }
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
-    Card(Modifier.section("months")) {
-        CardTitle(stringResource(R.string.month_by_month), stringResource(R.string.solar_months_subtitle))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Muted(stringResource(if (s.battery != null) R.string.solar_months_subtitle_battery else R.string.solar_months_subtitle2), style = MaterialTheme.typography.bodySmall)
         Box {
             Canvas(
                 Modifier.fillMaxWidth().height(180.dp).pointerInput(rows) {
@@ -542,8 +836,8 @@ private fun MonthsCard(s: Solar.Study) {
             Muted("kWh", Modifier.align(Alignment.TopEnd), MaterialTheme.typography.labelSmall)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Legend(Palette.saving, stringResource(R.string.used_at_home))
-            Legend(Palette.sun, stringResource(R.string.sold))
+            Legend(Palette.saving, stringResource(R.string.used_at_once_short))
+            Legend(Palette.sun, stringResource(if (s.battery != null) R.string.stored_or_sold else R.string.sold))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(surf.muted))
                 Muted(stringResource(R.string.your_use), style = MaterialTheme.typography.bodySmall)
@@ -553,7 +847,7 @@ private fun MonthsCard(s: Solar.Study) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(Format.capitalized(Format.month(r.month)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    Muted(stringResource(R.string.made_used, Format.kWh(r.t.produced), Format.kWh(r.t.selfUsed)), style = MaterialTheme.typography.bodySmall)
+                    Muted(stringResource(R.string.made_used_once, Format.kWh(r.t.produced), Format.kWh(r.t.selfUsed)), style = MaterialTheme.typography.bodySmall)
                 }
                 SavingBadge(r.t.gain)
             }
@@ -562,18 +856,21 @@ private fun MonthsCard(s: Solar.Study) {
 }
 
 @Composable
-private fun BatteryCard(s: Solar.Study, batterySize: Double, kW: Double, roundTrip: Double, set: (Double) -> Unit) {
+private fun BatteryContent(s: Solar.Study, batterySize: Double, kW: Double, roundTrip: Double, set: (Double) -> Unit) {
     val curve = s.batteryCurve
     val m = rememberTextMeasurer()
     val surf = LocalSurfaces.current
-    Card(Modifier.section("battery")) {
-        CardTitle(stringResource(R.string.add_home_battery), stringResource(R.string.add_home_battery_subtitle), info = stringResource(R.string.add_home_battery) to stringResource(R.string.explain_solar_battery))
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Top) {
+            Muted(stringResource(R.string.add_home_battery_subtitle), Modifier.weight(1f), MaterialTheme.typography.bodySmall)
+            InfoButton(stringResource(R.string.battery_sizes), stringResource(R.string.explain_solar_battery))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             BatteryGlyph(batterySize / 15, if (batterySize > 0) sizeText(batterySize) else stringResource(R.string.none), Modifier.size(92.dp, 48.dp), Teal)
             Column {
                 if (batterySize > 0) {
-                    Text("+ " + Format.krRound(s.batteryPerYear / 12), color = Teal, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                    Text(stringResource(R.string.on_top_of_panels), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text("+ " + Format.krRound(s.batteryPerYear), color = Teal, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.on_top_of_panels_year), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 } else {
                     Text(stringResource(R.string.no_battery_yet), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     Muted(stringResource(R.string.slide_to_add))
@@ -599,11 +896,11 @@ private fun BatteryCard(s: Solar.Study, batterySize: Double, kW: Double, roundTr
                 Muted(stringResource(R.string.trying_battery_sizes))
             }
         } else {
-            Muted(stringResource(R.string.what_each_size_adds), style = MaterialTheme.typography.labelMedium)
+            Muted(stringResource(R.string.what_each_size_adds_year), style = MaterialTheme.typography.labelMedium)
             Canvas(Modifier.fillMaxWidth().height(150.dp)) {
                 val top = 8.dp.toPx()
                 val bottom = size.height - 16.dp.toPx()
-                val high = max(1.0, curve.maxOf { max(it.withPanels, it.alone) } / 12)
+                val high = max(1.0, curve.maxOf { max(it.withPanels, it.alone) })
                 val (left, topV) = yGrid(m, top, bottom, high, surf.line, surf.muted) { Format.number(it) }
                 fun x(v: Double) = (left + v / 15 * (size.width - left)).toFloat()
                 fun y(v: Double) = (bottom - v / topV * (bottom - top)).toFloat()
@@ -611,15 +908,15 @@ private fun BatteryCard(s: Solar.Study, batterySize: Double, kW: Double, roundTr
                     val r = m.measure(Format.number(t) + " kWh", TextStyle(fontSize = 10.sp, color = surf.muted))
                     drawText(r, topLeft = Offset((x(t) - r.size.width / 2).coerceIn(left, size.width - r.size.width), bottom + 3.dp.toPx()))
                 }
-                val pts = listOf(0.0 to (0.0 to 0.0)) + curve.map { it.size to (it.withPanels / 12 to it.alone / 12) }
+                val pts = listOf(0.0 to (0.0 to 0.0)) + curve.map { it.size to (it.withPanels to it.alone) }
                 val alone = Path().apply { pts.forEachIndexed { i, (sz, v) -> if (i == 0) moveTo(x(sz), y(v.second)) else lineTo(x(sz), y(v.second)) } }
                 drawPath(alone, surf.muted, style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 3.dp.toPx()))))
                 val with = Path().apply { pts.forEachIndexed { i, (sz, v) -> if (i == 0) moveTo(x(sz), y(v.first)) else lineTo(x(sz), y(v.first)) } }
                 drawPath(with, Teal, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-                for (g in curve) drawCircle(Teal, 3.dp.toPx(), Offset(x(g.size), y(g.withPanels / 12)))
+                for (g in curve) drawCircle(Teal, 3.dp.toPx(), Offset(x(g.size), y(g.withPanels)))
                 curve.firstOrNull { abs(it.size - batterySize) < 0.01 }?.let { c ->
                     drawLine(Teal.copy(alpha = 0.35f), Offset(x(c.size), top), Offset(x(c.size), bottom), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())))
-                    drawCircle(Teal, 6.5.dp.toPx(), Offset(x(c.size), y(c.withPanels / 12)))
+                    drawCircle(Teal, 6.5.dp.toPx(), Offset(x(c.size), y(c.withPanels)))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -628,23 +925,24 @@ private fun BatteryCard(s: Solar.Study, batterySize: Double, kW: Double, roundTr
             }
         }
         curve.firstOrNull { it.size == 10.0 }?.let { ten ->
-            Muted(stringResource(R.string.ten_kwh_adds, Format.krRound(ten.withPanels / 12), Format.krRound(ten.alone / 12)), style = MaterialTheme.typography.bodySmall)
+            Muted(stringResource(R.string.ten_kwh_adds_year, Format.krRound(ten.withPanels), Format.krRound(ten.alone)), style = MaterialTheme.typography.bodySmall)
         }
         Muted(stringResource(R.string.battery_as_on_page, Format.kW(kW), Format.percent(roundTrip)), style = MaterialTheme.typography.labelSmall)
     }
 }
 
 @Composable
-private fun DirectionsCard(s: Solar.Study, setup: SolarSetup, focus: Int, pick: (Double) -> Unit) {
+private fun DirectionsContent(s: Solar.Study, setup: SolarSetup, focus: Int, onRoof: Boolean, pick: (Double) -> Unit) {
     val best = s.directions.maxByOrNull { it.gain }
     val az = setup.groups[focus].azimuth
     val mine = s.directions.minByOrNull { abs(angleGap(it.azimuth, az)) }
-    Card(Modifier.section("directions")) {
-        CardTitle(
-            stringResource(R.string.which_way),
-            if (setup.groups.size > 1) stringResource(R.string.which_way_groups, setup.groups[focus].panels, compassName(az))
-            else stringResource(R.string.which_way_single, setup.groups[focus].tilt.toInt()),
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Muted(
+            if (setup.groups.size > 1) stringResource(R.string.which_way_groups2, setup.groups[focus].panels, compassName(az))
+            else stringResource(R.string.which_way_single2, setup.groups[focus].tilt.toInt()),
+            style = MaterialTheme.typography.bodySmall,
         )
+        Muted(stringResource(if (onRoof) R.string.which_way_roof else R.string.which_way_tap), style = MaterialTheme.typography.bodySmall)
         DirectionRose(s.directions, az, pick)
         if (best != null && mine != null) {
             val gap = best.gain - mine.gain
@@ -723,7 +1021,7 @@ private fun cloud(start: Instant, sun: SunData): Double {
 }
 
 @Composable
-private fun DayCard(d: Solar.Day, sun: SunData, setup: SolarSetup, batterySize: Double, sunniest: Int?, index: Int, count: Int, go: (Int) -> Unit) {
+private fun DayContent(d: Solar.Day, sun: SunData, setup: SolarSetup, batterySize: Double, sunniest: Int?, index: Int, count: Int, go: (Int) -> Unit) {
     val h = d.h
     val b = d.battery
     val scene = remember(d) {
@@ -744,9 +1042,9 @@ private fun DayCard(d: Solar.Day, sun: SunData, setup: SolarSetup, batterySize: 
             hasPanels = true, battery = if (b == null) null else batterySize, latitude = sun.latitude, longitude = sun.longitude,
         )
     }
-    Card(Modifier.section("day")) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { CardTitle(stringResource(R.string.a_day_with_panels), Format.capitalized(Format.day(d.day))) }
+            Text(Format.capitalized(Format.day(d.day)), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             FilledTonalIconButton({ go(index - 1) }, enabled = index > 0, modifier = Modifier.size(36.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
             Spacer(Modifier.size(6.dp))
             FilledTonalIconButton({ go(index + 1) }, enabled = index < count - 1, modifier = Modifier.size(36.dp)) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_day)) }
@@ -822,13 +1120,11 @@ private fun SunCurves(made: List<Double>, byGroup: List<List<Double>>, high: Dou
 }
 
 @Composable
-private fun PaybackCard(s: Solar.Study, price: Double, panelPrice: Double, batteryPrice: Double, batterySize: Double, setPanels: (Double) -> Unit, setBattery: (Double) -> Unit) {
+private fun PaybackContent(s: Solar.Study, price: Double, batterySize: Double) {
     val perYear = s.perYear
     val years = if (price > 0 && perYear > 1) price / perYear else null
-    Card(Modifier.section("payback")) {
-        CardTitle(stringResource(R.string.does_it_pay), stringResource(R.string.does_it_pay_subtitle))
-        KrField(stringResource(R.string.panels_installed), panelPrice, setPanels)
-        if (batterySize > 0) KrField(stringResource(R.string.battery_installed), batteryPrice, setBattery)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Muted(stringResource(R.string.payback_typed), style = MaterialTheme.typography.bodySmall)
         if (price > 0) {
             PaybackChart(perYear, price)
             Text(rich(if (years != null) stringResource(R.string.pays_after_months, Format.number(years, 1), s.months.size) else stringResource(R.string.panels_never_pay)), style = MaterialTheme.typography.bodyMedium)
@@ -838,9 +1134,17 @@ private fun PaybackCard(s: Solar.Study, price: Double, panelPrice: Double, batte
 }
 
 @Composable
-private fun MoreCard(setup: SolarSetup, update: (SolarSetup) -> Unit) {
-    Card {
-        CardTitle(stringResource(R.string.fine_print), stringResource(R.string.fine_print_subtitle))
+private fun AssumptionsContent(store: Store, setup: SolarSetup, update: (SolarSetup) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val lat = setup.latitude
+        val lon = setup.longitude
+        if (lat != null && lon != null) {
+            Box(Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(12.dp))) {
+                HomeMap(store.http, lat, lon) { a, b -> update(setup.copy(latitude = a, longitude = b)) }
+            }
+            Muted(stringResource(R.string.map_note2), style = MaterialTheme.typography.bodySmall)
+            Divider()
+        }
         NumberStepper(stringResource(R.string.system_losses), setup.losses, 0.05..0.30, 0.01, { Format.percent(it) }) { update(setup.copy(losses = it)) }
         NumberStepper(stringResource(R.string.buyers_fee), setup.saleFeeOre, 0.0..20.0, 0.5, { Format.number(it, 1) + " øre/kWh" }) { update(setup.copy(saleFeeOre = it)) }
         Muted(stringResource(R.string.fine_print_note), style = MaterialTheme.typography.bodySmall)
