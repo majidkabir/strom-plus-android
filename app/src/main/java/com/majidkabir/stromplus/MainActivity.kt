@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -89,6 +90,10 @@ fun StromPlus(store: Store) {
         }
     }
     Scaffold(
+        // No insets for the content: each page keeps itself below the status bar (Page, SubPage), and the
+        // tab bar takes the navigation bar. Scaffold's default would hand the status bar to the content and
+        // consumeWindowInsets below would then use it up, so pages drew under the clock (back arrow untappable).
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar {
                 for ((t, label, icon) in tabs) {
